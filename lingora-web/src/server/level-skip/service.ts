@@ -10,6 +10,8 @@ import { publicExercise } from '../lessons/content.ts';
 import { gradePracticeExercise } from '../lessons/grader.ts';
 import { LessonServiceError, isValidUuid } from '../lessons/dto.ts';
 import { clock } from '../lessons/service.ts';
+import { AssessmentError } from '../assessment/dto.ts';
+import { resolveActiveVersion } from '../assessment/service.ts';
 import { LEVEL_SKIP_EXERCISE_TYPES, pickLevelSkipItems, type LevelSkipCandidate, type LevelSkipStoredItem } from './assemble.ts';
 import {
   LEVEL_SKIP_DAILY_LIMIT,
@@ -99,7 +101,7 @@ export async function loadSkipCandidates(db: Db, courseId: string, levelId: stri
 
 async function computeEligibility(db: Db, context: SkipContext, userId: string, now: Date) {
   const from = context.workingLevel;
-  const base = { passPercent: LEVEL_SKIP_PASS_PERCENT, fromLevel: from ? { id: from.id, code: from.code } : null };
+  const base = { source: 'AUTO' as const, passPercent: LEVEL_SKIP_PASS_PERCENT, fromLevel: from ? { id: from.id, code: from.code } : null };
   const open = await db.levelSkipAttempt.findFirst({ where: { contextId: context.id, finalizedAt: null }, select: { id: true } });
   const result = (reason: LevelSkipReason, extra: Partial<LevelSkipEligibilityDto> = {}) => ({
     dto: {
@@ -136,7 +138,32 @@ async function computeEligibility(db: Db, context: SkipContext, userId: string, 
 export async function getEligibility(userId: string, contextId: string, db: Db = getLearnerPrisma()): Promise<LevelSkipEligibilityDto> {
   contextId = uuid(contextId);
   const context = await loadContext(db, contextId, userId);
+  const authored = await authoredEligibility(db, context);
+  if (authored) return authored;
   return (await computeEligibility(db, context, userId, await clock(db))).dto;
+}
+
+/** An Admin-published LEVEL_UP assessment for the learner's current level takes over from the auto-built test. */
+async function authoredEligibility(db: Db, context: SkipContext): Promise<LevelSkipEligibilityDto | null> {
+  const from = context.workingLevel;
+  if (!from || context.status !== 'ACTIVE' || !context.course?.isActive) return null;
+  const version = await resolveActiveVersion(db, context, 'LEVEL_UP').catch(err => {
+    if (err instanceof AssessmentError) return null;
+    throw err;
+  });
+  const snap = (version?.blueprintSnapshot ?? {}) as { target_level_id?: string | null; next_level_id?: string | null };
+  if (!version || !snap.next_level_id || (snap.target_level_id && snap.target_level_id !== from.id)) return null;
+  const [next, itemCount, open] = await Promise.all([
+    db.level.findUnique({ where: { id: snap.next_level_id }, select: { id: true, code: true } }),
+    db.assessmentVersionItem.count({ where: { assessmentVersionId: version.id } }),
+    db.assessmentAttempt.findFirst({ where: { contextId: context.id, finalizedAt: null, assessmentVersion: { blueprint: { purpose: 'LEVEL_UP' } } }, select: { id: true } }),
+  ]);
+  if (!next || itemCount === 0) return null;
+  return {
+    source: 'AUTHORED', canSkip: true, reason: 'OK', passPercent: LEVEL_SKIP_PASS_PERCENT,
+    fromLevel: { id: from.id, code: from.code }, toLevel: next, attemptsLeftToday: LEVEL_SKIP_DAILY_LIMIT,
+    openAttemptId: open?.id ?? null, itemCount,
+  };
 }
 
 type AttemptRow = Prisma.LevelSkipAttemptGetPayload<{ include: { fromLevel: { select: { id: true; code: true } }; toLevel: { select: { id: true; code: true } } } }>;

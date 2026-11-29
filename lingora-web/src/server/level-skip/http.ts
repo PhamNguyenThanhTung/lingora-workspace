@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers.js';
 import { buildAuthResponseHeaders, validateSameOrigin, verifyLearnerIdentity } from '../auth/index.ts';
 import { LevelSkipError } from './dto.ts';
+import { AssessmentError } from '../assessment/dto.ts';
 
 const baseHeaders = { 'Cache-Control': 'no-store, private' };
 
@@ -42,7 +43,7 @@ export async function handleLevelSkipRoute(
     const { status, data } = await run({ userId: verified.user.id, body });
     return Response.json({ data }, { status, headers });
   } catch (err: any) {
-    if (err instanceof LevelSkipError) return errorResponse(err.status, err.error.code, err.message, headers);
+    if (err instanceof LevelSkipError || err instanceof AssessmentError) return errorResponse(err.status, err.error.code, err.message, headers);
     return errorResponse(503, 'SERVICE_UNAVAILABLE', 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.', headers);
   }
 }
