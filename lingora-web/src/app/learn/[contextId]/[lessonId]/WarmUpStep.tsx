@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { formatReading, resolveContentLang } from '@lingora/lesson-content';
+import { formatReading, getVocabularySpeechText, resolveContentLang, SpeakButton } from '@lingora/lesson-content';
 
 /** "Ôn nhanh": at most 3 due SRS cards shown before the lesson exercises start. */
 export const WARM_UP_LIMIT = 3;
@@ -184,6 +184,13 @@ export function WarmUpStep({ session, onFinish, languageCode = null }: WarmUpSte
               {revealed.meaningLabels?.vi ||
                 Object.values(revealed.meaningLabels ?? {})[0] ||
                 '(Không có nghĩa)'}
+            </div>
+            <div style={{ marginBottom: '8px' }}>
+              <SpeakButton
+                text={getVocabularySpeechText({ canonicalForm: card.canonicalForm, reading: revealed.reading }, languageCode)}
+                languageCode={languageCode}
+                ariaLabel={`Nghe phát âm: ${card.canonicalForm}`}
+              />
             </div>
             {(() => {
               const formatted = formatReading({

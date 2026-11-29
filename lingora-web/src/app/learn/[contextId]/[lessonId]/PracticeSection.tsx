@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { exerciseTypeLabel } from '@lingora/lesson-content/LessonContent';
-import { resolveContentLang } from '@lingora/lesson-content';
+import { resolveContentLang, SpeakButton } from '@lingora/lesson-content';
 import type { LearnerExerciseDto, PracticeAttemptDto } from '../../../../server/lessons/dto.ts';
 import { WarmUpStep, WARM_UP_LIMIT, type WarmUpSessionDto } from './WarmUpStep.tsx';
 
@@ -644,7 +644,12 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                     )}
                     {!lastFeedback.isCorrect && lastFeedback.correctAnswer && (
                       <span id="feedbackCorrectAnswer" style={{ display: 'block', fontWeight: 400, marginTop: 4 }}>
-                        Đáp án đúng: <strong>{lastFeedback.correctAnswer}</strong>
+                        Đáp án đúng: <strong lang={contentLang}>{lastFeedback.correctAnswer}</strong>{' '}
+                        <SpeakButton
+                          text={lastFeedback.correctAnswer}
+                          languageCode={languageCode}
+                          ariaLabel={`Nghe phát âm: ${lastFeedback.correctAnswer}`}
+                        />
                       </span>
                     )}
                     {!lastFeedback.isCorrect && lastFeedback.explanation && (

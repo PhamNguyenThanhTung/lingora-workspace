@@ -354,6 +354,8 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
         ) : (
           <div id="lessonContentContainer" style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
             <LessonContent
+              enableSpeech
+              languageCode={data.languageCode}
               onStartWritingPractice={setActivePracticeCharacter}
               presentation={
                 revision.presentation ??

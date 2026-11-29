@@ -554,3 +554,49 @@ test('EXT-04 §3A.4 ca 6: SpeakButton is keyboard accessible (focusable, aria-la
     assert.equal(speech.calls[speech.calls.length - 1].type, 'cancel');
   });
 });
+
+test('EXT-04 bước 2: LessonContent shows speak buttons only with enableSpeech; ja vocab speaks the kana reading', async () => {
+  const { LessonContent, getVocabularySpeechText } = await import('../../src/index.ts');
+  const presentation = {
+    contentSchemaVersion: 1,
+    languageCode: 'ja',
+    blocks: [
+      {
+        id: 'b1', blockKey: 'd1', type: 'DIALOGUE', position: 1,
+        content: { lines: [{ speaker: 'A', text: 'こんにちは' }] },
+      },
+    ],
+    vocabulary: [
+      {
+        id: 'v1', position: 1,
+        displaySnapshot: { canonicalForm: '学生', reading: 'がくせい', meaningLabels: { vi: 'sinh viên' } },
+      },
+    ],
+    exercises: [],
+  };
+
+  assert.equal(getVocabularySpeechText({ canonicalForm: '学生', reading: 'がくせい' }, 'ja'), 'がくせい');
+  assert.equal(getVocabularySpeechText({ canonicalForm: '学生', reading: 'xuésheng' }, 'zh'), '学生');
+  assert.equal(getVocabularySpeechText({ canonicalForm: '学生', reading: null }, 'ja'), '学生');
+
+  const speech = createMockSpeechSynthesis([{ lang: 'ja-JP', name: 'Kyoko' }]);
+  await withMockBrowser({ speech }, async ({ container, root }) => {
+    await act(async () => {
+      root.render(h(LessonContent, { presentation, languageCode: 'ja' }));
+    });
+    assert.equal(container.querySelectorAll('button').length, 0, 'admin preview (default) must stay silent');
+
+    await act(async () => {
+      root.render(h(LessonContent, { presentation, languageCode: 'ja', enableSpeech: true }));
+    });
+    const labels = [...container.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    assert.deepEqual(labels.sort(), ['Nghe phát âm: こんにちは', 'Nghe phát âm: 学生'].sort());
+
+    const vocabBtn = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Nghe phát âm: 学生');
+    await act(async () => {
+      vocabBtn.click();
+    });
+    assert.equal(speech.utterances.at(-1).text, 'がくせい');
+    assert.ok(speech.utterances.at(-1).lang.startsWith('ja'));
+  });
+});

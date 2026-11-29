@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { CandidateStrokeInput } from '@lingora/lesson-content';
-import { formatReading, resolveContentLang } from '@lingora/lesson-content';
+import { formatReading, getVocabularySpeechText, resolveContentLang, SpeakButton } from '@lingora/lesson-content';
 import type { SrsFrontPromptCardDto, SrsRevealedCardDto } from '../../server/srs/session-service.ts';
 import type { ReviewContextOptionDto } from '../../server/srs/review-options.ts';
 import { WritingSrsAttempt } from './WritingSrsAttempt.tsx';
@@ -700,6 +700,15 @@ export function ReviewView({ learner, contexts = [], preselectedContextId = null
                   <div className="srs-meaning" style={{ fontSize: '18px', fontWeight: 600 }}>
                     {revealedCard.meaningLabels.vi || Object.values(revealedCard.meaningLabels)[0] || '(Không có nghĩa)'}
                   </div>
+                  {'canonicalForm' in card && (
+                    <div style={{ marginTop: '6px' }}>
+                      <SpeakButton
+                        text={getVocabularySpeechText({ canonicalForm: card.canonicalForm, reading: revealedCard.reading }, selectedContext?.languageCode)}
+                        languageCode={selectedContext?.languageCode}
+                        ariaLabel={`Nghe phát âm: ${card.canonicalForm}`}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {(() => {
