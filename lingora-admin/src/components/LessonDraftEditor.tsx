@@ -326,6 +326,8 @@ export function LessonDraftEditor({
   ]);
   // LISTENING state
   const [lisAudioUrl, setLisAudioUrl] = useState('');
+  const [lisUploading, setLisUploading] = useState(false);
+  const [lisUploadError, setLisUploadError] = useState('');
   const [lisOptions, setLisOptions] = useState<Array<{ id: string; text: string }>>([
     { id: 'opt_1', text: '' },
     { id: 'opt_2', text: '' },
@@ -629,6 +631,27 @@ export function LessonDraftEditor({
   };
 
   // --- Local Draft Backup & Recovery (T11) ---
+  async function uploadListeningAudio(file: File | undefined) {
+    if (!file) return;
+    setLisUploadError('');
+    setLisUploading(true);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch(`/api/teacher/lessons/${lesson.id}/audio`, { method: 'POST', body });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.url) {
+        setLisUploadError(json?.error?.message || 'Không tải được tệp âm thanh. Vui lòng thử lại.');
+        return;
+      }
+      setLisAudioUrl(json.url);
+    } catch {
+      setLisUploadError('Không tải được tệp âm thanh. Kiểm tra kết nối và thử lại.');
+    } finally {
+      setLisUploading(false);
+    }
+  }
+
   const backupStorageKey = `lingora_draft_backup_${account.id}_${lesson.id}`;
   const backupMatchesCurrentRevision = Boolean(
     availableBackup &&
@@ -3075,8 +3098,33 @@ export function LessonDraftEditor({
                       placeholder="https://cdn.example.com/audio/lesson-01.mp3"
                       maxLength={2048}
                     />
+                    <div style={{ marginTop: '8px' }}>
+                      <label htmlFor="inputListeningAudioFile" className="form-label">
+                        Hoặc tải tệp âm thanh lên (MP3, WAV, OGG, tối đa 4 MB)
+                      </label>
+                      <input
+                        type="file"
+                        id="inputListeningAudioFile"
+                        accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg"
+                        disabled={lisUploading}
+                        onChange={(e) => {
+                          const input = e.currentTarget;
+                          void uploadListeningAudio(input.files?.[0]).finally(() => { input.value = ''; });
+                        }}
+                      />
+                      {lisUploading && (
+                        <div role="status" style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                          Đang tải lên...
+                        </div>
+                      )}
+                      {lisUploadError !== '' && (
+                        <div role="alert" style={{ fontSize: '12px', color: '#b91c1c', marginTop: '4px' }}>
+                          {lisUploadError}
+                        </div>
+                      )}
+                    </div>
                     <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px' }}>
-                      Liên kết âm thanh tham chiếu tác giả. Hệ thống chỉ lưu tham chiếu URL hợp lệ, không tải về hoặc lưu trữ tệp.
+                      Có thể dán liên kết HTTPS công khai hoặc tải tệp lên; sau khi tải, liên kết sẽ tự điền vào ô trên.
                     </div>
                     {lisAudioUrl.trim() !== '' && (
                       <AudioPreviewPlayer
