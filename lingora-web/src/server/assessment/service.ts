@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '../../../../lingora-admin/generated/product-client/index.js';
+import { Prisma as PrismaNs } from '../../../../lingora-admin/generated/product-client/index.js';
 import { hashSeed, mulberry32, shuffled } from '../../lib/seeded-random.ts';
 import { getLearnerPrisma } from '../db/index.ts';
 import { computeQualifyingLocalDate, tryAwardLevelCompleted } from '../gamification/service.ts';
@@ -194,6 +195,51 @@ async function resultFromStored(db: Db, userId: string, attemptId: string): Prom
   };
 }
 
+/** A context can be re-based by a placement only before any lesson is done, onto a level that has published lessons. */
+async function placementTarget(tx: Db, contextId: string, levelId: string) {
+  const context = await tx.learningContext.findUnique({
+    where: { id: contextId },
+    select: { id: true, courseId: true, workingLevelId: true, learningPlans: { where: { status: 'ACTIVE' }, select: { id: true, dailyGoalMinutes: true, recommendationSnapshot: true } } },
+  });
+  if (!context || !context.workingLevelId) return null;
+  const [done, published] = await Promise.all([
+    tx.lessonCompletion.count({ where: { contextId } }),
+    tx.lesson.count({ where: { availability: 'AVAILABLE', unit: { courseId: context.courseId, levelId }, activeRevision: { status: 'PUBLISHED' } } }),
+  ]);
+  return done === 0 && published > 0 ? { levelId, courseId: context.courseId, plan: context.learningPlans[0] ?? null } : null;
+}
+
+async function applyPlacement(tx: Db, contextId: string, target: NonNullable<Awaited<ReturnType<typeof placementTarget>>>, resultId: string, now: Date) {
+  await tx.learningContext.update({
+    where: { id: contextId },
+    data: {
+      startSource: 'PLACEMENT', selectedStartLevelId: target.levelId, workingLevelId: target.levelId,
+      selfReport: PrismaNs.JsonNull, startResultId: resultId, rowVersion: { increment: 1 }, updatedAt: now,
+    },
+  });
+  if (!target.plan) return;
+  await tx.learningPlan.update({ where: { id: target.plan.id }, data: { status: 'REPLACED', replacedAt: now } });
+  const old = (target.plan.recommendationSnapshot ?? {}) as { normalizedPreferences?: unknown };
+  await tx.learningPlan.create({
+    data: {
+      contextId, courseId: target.courseId, startLevelId: target.levelId, source: 'PLACEMENT', dailyGoalMinutes: target.plan.dailyGoalMinutes, status: 'ACTIVE', createdAt: now,
+      recommendationSnapshot: { algorithmVersion: 1, normalizedPreferences: old.normalizedPreferences ?? null, recommendedLessonId: null, reasonCodes: ['PLACEMENT_RECOMMENDED_LEVEL'] } as Prisma.InputJsonValue,
+    },
+  });
+}
+
+/** Whether a published assessment exists for the context (and, for PLACEMENT, whether it can still re-base it). */
+export async function getAssessmentAvailability(userId: string, contextId: string, purpose: AssessmentPurpose) {
+  const db = getLearnerPrisma();
+  const context = await loadContext(db, uuid(contextId), userId);
+  if (context.status !== 'ACTIVE' || !context.course.isActive) return { available: false, openAttemptId: null };
+  const version = await resolveActiveVersion(db, context, purpose).catch(() => null);
+  if (!version) return { available: false, openAttemptId: null };
+  if (purpose === 'PLACEMENT' && (await db.lessonCompletion.count({ where: { contextId: context.id } })) > 0) return { available: false, openAttemptId: null };
+  const open = await db.assessmentAttempt.findFirst({ where: { contextId: context.id, finalizedAt: null, assessmentVersion: { blueprint: { purpose } } }, select: { id: true } });
+  return { available: true, openAttemptId: open?.id ?? null };
+}
+
 type Outcome = { kind: 'result'; result: AssessmentResultDto } | { kind: 'context-changed' };
 
 export async function finalizeAssessmentAttempt(userId: string, attemptId: string, rawBody: unknown): Promise<AssessmentResultDto> {
@@ -297,13 +343,17 @@ export async function finalizeAssessmentAttempt(userId: string, attemptId: strin
             achievement = await tryAwardLevelCompleted(tx, userId, snap.target_level_id, now);
           }
         }
-        await tx.assessmentResult.create({
+        // PLACEMENT re-bases a context that has no progress yet; with progress it only records the result.
+        const placement = purpose === 'PLACEMENT' && band.recommendedLevelId ? await placementTarget(tx, contextId, band.recommendedLevelId) : null;
+        if (placement) progressionAppliedAt = now;
+        const createdResult = await tx.assessmentResult.create({
           data: {
             attemptId, rawPoints: band.rawPoints, possiblePoints: band.possiblePoints, passed: band.passed,
             recommendedLevelId: band.recommendedLevelId, assessmentType: purpose, deliveryMode: 'ONLINE',
             completedAt: now, progressionAppliedAt,
           },
         });
+        if (placement) await applyPlacement(tx, contextId, placement, createdResult.id, now);
         return {
           kind: 'result',
           result: {

@@ -242,7 +242,7 @@ export function LevelSkipView({
   );
 }
 
-function ExerciseInput({ item, value, onChange, contentLang }: {
+export function ExerciseInput({ item, value, onChange, contentLang }: {
   item: LevelSkipItemDto;
   value: Record<string, unknown> | undefined;
   onChange: (input: Record<string, unknown>) => void;

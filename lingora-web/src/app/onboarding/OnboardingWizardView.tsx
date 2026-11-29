@@ -80,6 +80,17 @@ export function OnboardingWizardView({ learner, existingContexts = [] }: Props) 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [completeResult, setCompleteResult] = useState<OnboardingCompleteData | null>(null);
+  const [placementAvailable, setPlacementAvailable] = useState(false);
+  const completedContextId = completeResult?.context.id ?? null;
+  useEffect(() => {
+    if (!completedContextId) return;
+    let live = true;
+    fetch(`/api/learner/assessments/availability?purpose=PLACEMENT&contextId=${completedContextId}`)
+      .then(r => r.json())
+      .then(body => { if (live) setPlacementAvailable(body?.data?.available === true); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [completedContextId]);
 
   const optionsRequestCount = useRef(0);
   const isMounted = useRef(true);
@@ -1060,6 +1071,12 @@ export function OnboardingWizardView({ learner, existingContexts = [] }: Props) 
               <div style={{ fontWeight: 600 }}>{completeResult.plan.dailyGoalMinutes} phút / ngày</div>
             </div>
 
+            {placementAvailable && (
+              <p style={{ margin: '0 0 14px' }}>
+                Chưa chắc trình độ?{' '}
+                <a href={`/learn/${completeResult.context.id}/placement`} id="btnPlacement">Làm bài xếp lớp để điều chỉnh điểm bắt đầu</a>
+              </p>
+            )}
             <div>
               {completeResult.nextLesson ? (
                 <a
