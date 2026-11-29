@@ -161,11 +161,23 @@ Scoped cleanup and independent read-only reconciliation PASS: all six owned Auth
 - Rollout: Writing SRS hiện được kích hoạt qua Feature Flag kết hợp Allowlist: `WRITING_SRS_ENABLED=true` và `WRITING_SRS_LEARNER_IDS` (danh sách ID học viên được phép). Chưa rollout toàn bộ (production rollout pending acceptance).
 - Input: Handwriting/stroke drawing qua SVG/pointer/touch canvas; không hỗ trợ keyboard spelling.
 
-## Assessment Learner Runtime (NOT STARTED)
+## Assessment Learner Runtime (IMPLEMENTED / VERIFIED on production, 2026-11-29)
 
-- Admin authoring foundation đã hoàn tất ở Slice 8 (`AssessmentBlueprint`, `AssessmentVersion`, `AssessmentVersionItem`).
-- Learner runtime (placement test, assessment attempt, runtime scoring, recommendedLevel, level-up / progression): **NOT STARTED**.
+- Admin authoring foundation đã hoàn tất ở Slice 8 (`AssessmentBlueprint`, `AssessmentVersion`, `AssessmentVersionItem`); Admin chuyển trạng thái version qua `POST /api/assessment-versions/{id}/transition` (`APPROVE`, `PUBLISH`, `ARCHIVE`...).
+- Learner runtime: `POST /api/learner/assessments/attempts` (bắt đầu), `.../attempts/{id}/finalize` (nộp, idempotent theo `submissionKey` + hash, `409 ALREADY_FINALIZED`, `409 CONTEXT_CHANGED` hủy lượt khi context đổi giữa chừng), chấm phía server, banding đạt 80%.
+- PLACEMENT: chỉ đặt lại điểm bắt đầu khi chưa hoàn thành bài nào và cấp đề xuất có bài đã publish; context lưu `self_report` là SQL NULL (ràng buộc `learning_contexts_start_shape_check`).
+- LEVEL_UP: đạt thì chuyển cấp, thưởng 20 XP một lần; level-skip và thành tựu `LEVEL_COMPLETED` đã có.
+- Kiểm thử: `npm run test:integration:assessment` (5 test, chạy trong CI job `PostgreSQL integration tests`).
+- Chưa kiểm trực tiếp trên production: `409 CONTEXT_CHANGED` (chỉ có test Postgres); khóa tiếng Nhật chưa có version PLACEMENT/LEVEL_UP đang PUBLISHED sau khi dọn dữ liệu test.
 
+## Thay đổi SRS cho Learner (2026-11-29)
+
+- Trang `/review` của Learner đã bỏ (chỉ còn `redirect('/home')`). Ôn từ vựng chạy qua API `POST /api/learner/review/start` và `POST /api/learner/review/respond`; ôn viết (Writing SRS) nằm ở mục "Ký tự đến hạn ôn viết" của `/write`.
+- `/review` của Admin (hàng đợi duyệt bài) là trang khác và không đổi.
+
+## CI (2026-11-29)
+
+- `.github/workflows/ci.yml`: job `check` (typecheck, feature, components), `postgres` (các suite `test:integration:*`) và `e2e` (Playwright: learning, onboarding, gamification, writing). `test:e2e:srs` đã bỏ vì chỉ kiểm giao diện `/review` cũ.
 
 ### S12-XDEVICE — cross-device confirmation (2026-11-21, TESTED local)
 

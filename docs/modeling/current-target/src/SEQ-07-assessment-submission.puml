@@ -35,6 +35,8 @@ else Đủ điều kiện
   DB --> Server : Kết quả đối chiếu theo chủ sở hữu
   alt Bài nộp không hợp lệ
     Server --> Web : Không tạo kết quả hoàn tất; giữ tiến độ
+  else Ngữ cảnh học đã thay đổi từ lúc bắt đầu lượt
+    Server --> Web : Từ chối (CONTEXT_CHANGED); hủy lượt, không tạo kết quả; bắt đầu lại
   else Nộp lại cùng lần nộp hợp lệ đã ghi nhận
     Server --> Web : Trả kết quả tổng hợp đã ghi; không ghi lại
   else Lần nộp hợp lệ mới
