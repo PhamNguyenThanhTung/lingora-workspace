@@ -44,6 +44,7 @@ export async function handleLevelSkipRoute(
     return Response.json({ data }, { status, headers });
   } catch (err: any) {
     if (err instanceof LevelSkipError || err instanceof AssessmentError) return errorResponse(err.status, err.error.code, err.message, headers);
+    console.error('[level-skip] unexpected error', err);
     return errorResponse(503, 'SERVICE_UNAVAILABLE', 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.', headers);
   }
 }
