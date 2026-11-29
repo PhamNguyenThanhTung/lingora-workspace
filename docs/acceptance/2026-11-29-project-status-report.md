@@ -27,12 +27,12 @@ Chạy trên `origin/main` sau PR #36/#37/#39: Chromium thật (Playwright) vớ
 | Mã | Lỗi M4 | Kết quả trên main | Bằng chứng |
 |---|---|---|---|
 | M4-F01 | Catalogue tràn ngang 375px | **PASS** | scrollWidth = innerWidth ở `/home`, catalogue, player, `/profile`, `/quests`, `/write` (375, 390, 1440) |
-| M4-F02 | Tương phản thấp | **FAIL (còn)** | Catalogue: badge "Chưa đọc" 3,66 và badge "Khóa" 3,54 (4 vi phạm); `/profile`: chữ `muted` ở danh sách thành tích 3,57 (12 vi phạm). `/home`, `/quests`, `/write`, player: 0 vi phạm. Badge XP/gems hết lỗi |
+| M4-F02 | Tương phản thấp | **PASS** (sau PR #41) | Lần đầu: catalogue 4 vi phạm (badge 3,66 / 3,54), `/profile` 12 vi phạm (chữ muted 3,57), do `opacity` trên thẻ khoá và huy hiệu chưa đạt. Sau khi bỏ opacity: axe `color-contrast` 0 vi phạm ở `/home`, catalogue, player, `/profile`, `/quests`, `/write` (375, 390, 1440) |
 | M4-F03 | Focus thoát modal | **PASS** (popover khoá bài, bottom sheet đổi lộ trình) | Focus vào đúng hộp thoại, Tab giữ trong hộp, Esc đóng và trả focus về nút gọi. Modal xác nhận nộp bài của giáo viên chưa kiểm lại |
-| M4-F04 | `lang` sai ở practice/SRS | **FAIL (một phần)** | Màn kết quả có `lang={contentLang}` theo code; nhưng khi đang làm bài, câu hỏi (`practice-question`), đề và lựa chọn không có `lang`, thừa hưởng `vi`. SRS/Warm-up chưa chạy lại |
+| M4-F04 | `lang` sai ở practice/SRS | **PASS cho khối làm bài** (sau PR #41) | Lần đầu: câu hỏi và lựa chọn không có `lang`. Sau khi sửa: lựa chọn, câu điền chỗ trống, câu gốc/cấu trúc, token và ô nhập có `lang={contentLang}` (xác nhận `lang="en"` trên khoá EN). SRS/Warm-up và khoá ja/zh/fr chưa chạy lại |
 | M4-F05 | Tiền tố "Bài N" | **PASS** | Home: "Bài 1: Chào hỏi cơ bản"; player và breadcrumb cùng tiêu đề; không còn lệch tiền tố. Tiêu đề bài trong Catalogue dựa vào code (`numberedTitle`), chưa đọc được bằng selector |
 
-Kết luận: **Release A vẫn chưa đạt**. F01, F03, F05 đã sửa; F02 và F04 còn lỗi. Lỗi còn lại nhỏ, nằm ở CSS màu badge/`muted` và thiếu thuộc tính `lang` ở khối làm bài.
+Kết luận: F01–F05 đều đạt trên `main` trong phạm vi đã kiểm (khoá EN, Chromium, 3 viewport). Còn mở: SRS/Warm-up và khoá ja/zh/fr cho F04, modal xác nhận nộp bài của giáo viên cho F03. **Release A chưa đóng hẳn** cho tới khi chạy lại phần này và nghiệm thu public.
 
 Không kiểm lại trong lần này: thiết bị thật, IME, trình đọc màn hình, zoom 200%, reduced motion, offline retry, đường giáo viên/Admin, SRS và Writing SRS.
 
