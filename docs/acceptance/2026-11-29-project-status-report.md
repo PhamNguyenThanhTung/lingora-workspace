@@ -1,0 +1,65 @@
+# Báo cáo tình trạng dự án Lingora (2026-11-29)
+
+Nguồn: `origin/main` sau PR #36, #37, #39; các PR đang mở; báo cáo nghiệm thu M4 (PR #29); plan ngày 26–27/11.
+Trạng thái dùng: `MERGED` (đã vào main), `PR_OPEN`, `OWNER` (chờ chủ dự án), `NOT_STARTED`.
+
+## 1. Đã hoàn thành (trên main)
+
+| Hạng mục | Kết quả |
+|---|---|
+| Slice 1–11 (catalogue, teacher, authoring, review/publish, assessment authoring, learner auth, tiến độ, luyện tập/chấm) | ACCEPTED, có verification trong `plans/` |
+| Slice 12 (onboarding, xác nhận email cross-device) | ACCEPTED (chủ dự án thử public 2026-11-21); hồ sơ ACC-04 còn thiếu ô evidence (`OWNER`) |
+| Sprint 3–6 (onboarding, home/gamification, SRS v2, Writing SRS) | Nghiệm thu local; Writing SRS sau cờ `WRITING_SRS_ENABLED` |
+| Findings vòng 1–3 (F1–F15, D1–D10, G1–G4, G11–G12) | PR #10–#20 merged |
+| Gói C: EXT-02 danh mục ký tự, EXT-03 nghiệm thu Writing SRS | PR #31, #32 merged |
+| U1 server + U2 giao diện lộ trình game hoá, hồ sơ, nhiệm vụ | PR #34, #35 merged |
+| Trang `/write` (Luyện viết) với dữ liệu nét kana/kanji/hanzi | merged |
+| Nội dung core EN/JA/ZH (24 bài/level) + seed | PR #36 merged |
+| Sửa seed khi DB dev đã có demo | PR #37 merged |
+| Kế hoạch, audit UI, ảnh hành trình | PR #39 merged |
+
+## 2. Lỗi nghiệm thu M4 (PR #29, nguồn `5e83429`)
+
+Báo cáo M4 chạy trước khi U2 và các PR language-helper vào main. Đối chiếu code hiện tại trên main:
+
+| Mã | Lỗi | Dấu vết trong main | Trạng thái |
+|---|---|---|---|
+| M4-F01 | Catalogue tràn ngang 375px | Chưa kiểm lại trên trình duyệt | **Cần chạy lại nghiệm thu** |
+| M4-F02 | Tương phản thấp (badge khoá, XP, gems) | Chưa kiểm lại; U2 đổi theme | **Cần chạy lại nghiệm thu** |
+| M4-F03 | Focus thoát modal | `useDialogFocus.ts` (U2) và dọn race focus (TST-01) | Có sửa trong code, chưa nghiệm thu lại |
+| M4-F04 | `lang` sai ở practice/SRS | `LangText.tsx`; `lang={contentLang}` ở `PracticeSection`, `WarmUpStep`, `ReviewView` | Có sửa trong code, chưa nghiệm thu lại |
+| M4-F05 | Tiền tố "Bài N" không nhất quán | `shared/lesson-title.ts` (`numberedTitle`) dùng ở Catalogue, player, PathMap | Có sửa trong code, chưa nghiệm thu lại |
+
+Kết luận: chưa thể ghi "đã sửa" cho cả 5 lỗi. Cần chạy lại bộ nghiệm thu M4 trên main hiện tại để đóng.
+
+## 3. PR đang mở
+
+| PR | Nội dung | Điều kiện |
+|---|---|---|
+| #33 EXT-01 cách đọc tiếng Nhật | Migration additive `20261128010000_vocabulary_reading_fields` | Chủ dự án chạy `prisma migrate deploy` trên production **trước**, rồi mới merge/deploy |
+| #30 EXT-04 TTS | Bước 1 (helper + `SpeakButton`) | Bước 2 gắn nút vào bài học chờ #33 |
+| #38 Mở rộng core EN/JA/ZH ~30 bài/level, 450+ từ | CI xanh | Merge, rồi seed vào DB dev |
+| #29 Báo cáo M4 (LOCAL_FAIL) | Chỉ tài liệu, đã cũ so với main | Quyết định: merge làm bằng chứng lịch sử hoặc đóng |
+
+## 4. Chưa bắt đầu
+
+- U3: chèn thẻ SRS vào giữa bài rồi gỡ `/review` (sau #33 và #30).
+- U4: chuyển `WritingSrsAttempt` từ `/review` sang `/write` (sau EXT-03 đã xong, sau U3).
+- Giai đoạn 2 học viên: vượt cấp (bảng `level_skip_attempts`, huy hiệu `LEVEL_COMPLETED`).
+- Giai đoạn 3: rương thưởng, avatar, cài đặt hồ sơ.
+- Assessment learner runtime (placement test, level-up bằng bài kiểm tra).
+
+## 5. Việc của chủ dự án
+
+1. Điền evidence ACC-04 (ngày thử, deployment/SHA) cho Slice 12.
+2. Chạy migration #33 trên production trước khi merge.
+3. Sửa revision/audio Bài 7/8 trên production (H12).
+4. Quyết định rollout Writing SRS (cờ production đang TẮT).
+5. Cung cấp benchmark Save/Submit (H7 chưa đo).
+6. Duyệt dọn worktree (DOC-03): các worktree của nhánh đã merge.
+
+## 6. Chưa kiểm chứng
+
+- Public production sau các PR #34–#37: chưa nghiệm thu public (`PUBLIC_NOT_VERIFIED`).
+- Thiết bị thật, IME, trình đọc màn hình: chưa chạy.
+- Nghe/đối chiếu nội dung audio Bài 8 bằng người: chưa làm.
