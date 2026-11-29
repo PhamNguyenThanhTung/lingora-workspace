@@ -24,6 +24,8 @@ export async function loadLearnerProfile(cookieStore?: CookieAdapter, options?: 
     db.srsCard.count({ where: { learnerId } }),
     db.learnerAchievement.findMany({ where: { learnerId } }),
   ]);
+  const levelIds = earned.filter((row: { achievementCode: string }) => row.achievementCode === 'LEVEL_COMPLETED').map((row: { sourceId: string }) => row.sourceId);
+  const levelCodes = levelIds.length ? (await db.level.findMany({ where: { id: { in: levelIds } }, orderBy: { position: 'asc' }, select: { code: true } })).map((level: { code: string }) => level.code) : [];
   const data: LearnerProfileDto = {
     displayName: account.displayName, activatedAt: account.activatedAt?.toISOString() ?? null,
     uiLocale: account.uiLocale, timezone: account.timezone, rowVersion: account.rowVersion.toString(),
@@ -31,7 +33,7 @@ export async function loadLearnerProfile(cookieStore?: CookieAdapter, options?: 
     totals: { xp: overview.totalXp, gems: overview.totalGems, lessonsCompleted, srsCards },
     streak: { current: overview.streak.currentStreak, longest: overview.streak.longestStreak },
     calendar28: overview.streak.activeDays,
-    achievements: Object.values(ACHIEVEMENTS).map(definition => ({ ...definition, isUnlocked: earned.some((row: {achievementCode: string}) => row.achievementCode === definition.code), awardedAt: earned.find((row: {achievementCode: string; awardedAt: Date}) => row.achievementCode === definition.code)?.awardedAt.toISOString() ?? null })),
+    achievements: Object.values(ACHIEVEMENTS).map(definition => ({ ...definition, title: definition.code === 'LEVEL_COMPLETED' && levelCodes.length ? `Hoàn thành ${levelCodes.join(', ')}` : definition.title, isUnlocked: earned.some((row: {achievementCode: string}) => row.achievementCode === definition.code), awardedAt: earned.find((row: {achievementCode: string; awardedAt: Date}) => row.achievementCode === definition.code)?.awardedAt.toISOString() ?? null })),
   };
   return { ok: true as const, status: 200 as const, data };
 }

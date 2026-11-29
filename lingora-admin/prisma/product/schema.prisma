@@ -128,6 +128,8 @@ model Level {
   workingContexts     LearningContext[]     @relation("ContextWorkingLevel")
   assessmentResults   AssessmentResult[]    @relation("AssessmentResultRecommendedLevel")
   startPlans          LearningPlan[]        @relation("PlanStartLevel")
+  skipFrom            LevelSkipAttempt[]    @relation("LevelSkipFrom")
+  skipTo              LevelSkipAttempt[]    @relation("LevelSkipTo")
 
   @@unique([frameworkId, code], map: "levels_framework_id_code_key")
   @@unique([frameworkId, position], map: "levels_framework_id_position_key")
@@ -611,6 +613,7 @@ model LearningContext {
   assessmentAttempts   AssessmentAttempt[]
   learningPlans        LearningPlan[]
   srsReviewSessions    SrsReviewSession[]
+  levelSkipAttempts    LevelSkipAttempt[]
   writingSessions      WritingSession[]
 
   @@unique([learnerId, languageId], map: "learning_contexts_learner_id_language_id_key")
@@ -943,6 +946,36 @@ model AssessmentVersionItem {
   @@schema("app")
 }
 
+model LevelSkipAttempt {
+  id                          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  contextId                   String          @map("context_id") @db.Uuid
+  fromLevelId                 String          @map("from_level_id") @db.Uuid
+  toLevelId                   String          @map("to_level_id") @db.Uuid
+  items                       Json            @db.JsonB
+  responses                   Json            @default("{}") @db.JsonB
+  scorePercent                Int?            @map("score_percent")
+  passed                      Boolean?
+  countsTowardLimit           Boolean         @default(true) @map("counts_toward_limit")
+  localDate                   DateTime        @map("local_date") @db.Date
+  startedAt                   DateTime        @default(now()) @map("started_at") @db.Timestamptz(6)
+  finalizedAt                 DateTime?       @map("finalized_at") @db.Timestamptz(6)
+  submissionKey               String?         @map("submission_key") @db.Uuid
+  curriculumGenerationAtStart BigInt          @map("curriculum_generation_at_start")
+  contextRowVersionAtStart    BigInt          @map("context_row_version_at_start")
+  createdAt                   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  rowVersion                  BigInt          @default(1) @map("row_version")
+
+  context                     LearningContext @relation(fields: [contextId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  fromLevel                   Level           @relation("LevelSkipFrom", fields: [fromLevelId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+  toLevel                     Level           @relation("LevelSkipTo", fields: [toLevelId], references: [id], onUpdate: NoAction, onDelete: Restrict)
+
+  @@index([contextId, startedAt(sort: Desc)], map: "level_skip_attempts_context_started_idx")
+  @@index([contextId, localDate], map: "level_skip_attempts_context_date_idx")
+  @@map("level_skip_attempts")
+  @@schema("app")
+}
+
 model AssessmentAttempt {
   id                          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   contextId                   String             @map("context_id") @db.Uuid
@@ -1138,7 +1171,9 @@ model LearnerAchievement {
 
   learner         Account  @relation("LearnerAchievements", fields: [learnerId], references: [id], onUpdate: NoAction, onDelete: Restrict)
 
-  @@unique([learnerId, achievementCode], map: "learner_achievements_learner_code_key")
+  // DB has two unique indexes Prisma cannot express: (learner_id, achievement_code) WHERE achievement_code <> 'LEVEL_COMPLETED'
+  // (20261201010000) and (learner_id, achievement_code, source_id). Always insert with ON CONFLICT DO NOTHING.
+  @@index([learnerId, achievementCode], map: "learner_achievements_learner_code_key")
   @@index([learnerId], map: "learner_achievements_learner_id_idx")
   @@map("learner_achievements")
   @@schema("app")

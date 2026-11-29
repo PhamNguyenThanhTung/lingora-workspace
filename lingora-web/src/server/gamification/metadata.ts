@@ -1,5 +1,5 @@
 export interface AchievementDefinition {
-  code: 'FIRST_LESSON' | 'LESSONS_10' | 'STREAK_7' | 'STREAK_30' | 'WORDS_100' | 'PERFECT_PRACTICE';
+  code: 'FIRST_LESSON' | 'LESSONS_10' | 'STREAK_7' | 'STREAK_30' | 'WORDS_100' | 'PERFECT_PRACTICE' | 'LEVEL_COMPLETED';
   title: string;
   description: string;
 }
@@ -34,6 +34,11 @@ export const ACHIEVEMENTS: Record<AchievementDefinition['code'], AchievementDefi
     code: 'PERFECT_PRACTICE',
     title: 'Điểm tuyệt đối',
     description: 'Đúng toàn bộ câu hỏi cốt lõi ở lượt đầu tiên.',
+  },
+  LEVEL_COMPLETED: {
+    code: 'LEVEL_COMPLETED',
+    title: 'Hoàn thành trình độ',
+    description: 'Hoàn thành một trình độ, bằng cách học xong hoặc vượt cấp.',
   },
 };
 

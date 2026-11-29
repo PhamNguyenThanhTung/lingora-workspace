@@ -33,6 +33,7 @@ import {
 } from './service.ts';
 import {
   evaluateAndAwardFinalizeGamification,
+  tryAwardLevelCompleted,
   computeQualifyingLocalDate,
 } from '../gamification/service.ts';
 import { normalizeStoredTimezone } from '../context/timezone.ts';
@@ -1017,6 +1018,8 @@ export async function finalizePracticeAttempt(
       kFirstWrong,
       newlyEnrolledCount,
     });
+    const levelBadge = levelUp ? await tryAwardLevelCompleted(tx, verifiedUserId, levelUp.from.id, completedAt) : null;
+    const earnedAchievements = levelBadge ? [...gamificationResult.earnedAchievements, levelBadge] : gamificationResult.earnedAchievements;
 
     // Insert CommandReceipt
     await tx.commandReceipt.create({
@@ -1037,7 +1040,7 @@ export async function finalizePracticeAttempt(
           levelUp,
           lessonXp: gamificationResult.lessonXp,
           questXp: gamificationResult.questXp,
-          earnedAchievements: gamificationResult.earnedAchievements as unknown as Prisma.InputJsonValue,
+          earnedAchievements: earnedAchievements as unknown as Prisma.InputJsonValue,
           newlyEnrolledCount: gamificationResult.newlyEnrolledCount,
           firstTryAccuracy: gamificationResult.firstTryAccuracy,
           streak: gamificationResult.streak,
@@ -1055,7 +1058,7 @@ export async function finalizePracticeAttempt(
       levelUp,
       lessonXp: gamificationResult.lessonXp,
       questXp: gamificationResult.questXp,
-      earnedAchievements: gamificationResult.earnedAchievements,
+      earnedAchievements,
       newlyEnrolledCount: gamificationResult.newlyEnrolledCount,
       firstTryAccuracy: gamificationResult.firstTryAccuracy,
       streak: gamificationResult.streak,
