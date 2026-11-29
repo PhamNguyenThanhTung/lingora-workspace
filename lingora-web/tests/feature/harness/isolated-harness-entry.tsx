@@ -232,7 +232,7 @@ function HarnessRoot() {
         <LevelSkipView
           contextId="11111111-1111-4111-8111-111111111112"
           languageCode="ja"
-          eligibility={{ canSkip: true, reason: 'OK', fromLevel: { id: 'l1', code: 'N5' }, toLevel: { id: 'l2', code: 'N4' }, attemptsLeftToday: 3, openAttemptId: null, passPercent: 80, itemCount: 2 }}
+          eligibility={{ source: 'AUTO', canSkip: true, reason: 'OK', fromLevel: { id: 'l1', code: 'N5' }, toLevel: { id: 'l2', code: 'N4' }, attemptsLeftToday: 3, openAttemptId: null, passPercent: 80, itemCount: 2 }}
         />
       );
     case 'writing-due':

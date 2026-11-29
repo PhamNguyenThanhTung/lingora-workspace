@@ -18,6 +18,8 @@ export type LevelSkipReason =
 export interface LevelRefDto { id: string; code: string }
 
 export interface LevelSkipEligibilityDto {
+  /** AUTHORED: an Admin-published LEVEL_UP assessment is used; AUTO: built from the level's own exercises. */
+  source: 'AUTO' | 'AUTHORED';
   canSkip: boolean;
   reason: LevelSkipReason;
   fromLevel: LevelRefDto | null;

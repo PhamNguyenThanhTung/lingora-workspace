@@ -42,7 +42,9 @@ export function LevelSkipView({
   errorMessage?: string;
   languageCode?: string | null;
 }) {
+  const authored = eligibility?.source === 'AUTHORED';
   const base = `/api/learner/contexts/${contextId}/level-skip`;
+  const draftKey = (attemptId: string) => `lingora:assessment-draft:${attemptId}`;
   const contentLang = resolveContentLang({ languageCode });
   const [phase, setPhase] = useState<Phase>('intro');
   const [attempt, setAttempt] = useState<LevelSkipAttemptDto | null>(null);
@@ -63,7 +65,11 @@ export function LevelSkipView({
 
   function enter(next: LevelSkipAttemptDto) {
     setAttempt(next);
-    setAnswers(next.responses as Answers);
+    let draft: Answers = {};
+    if (authored) {
+      try { draft = JSON.parse(window.sessionStorage.getItem(draftKey(next.id)) ?? '{}'); } catch { draft = {}; }
+    }
+    setAnswers(authored ? draft : (next.responses as Answers));
     setIndex(0);
     setPhase('running');
   }
@@ -72,9 +78,14 @@ export function LevelSkipView({
     setBusy(true);
     setError(null);
     try {
-      const { response, body } = await post(base, {});
+      const { response, body } = authored
+        ? await post('/api/learner/assessments/attempts', { contextId, purpose: 'LEVEL_UP' })
+        : await post(base, {});
       if (!response.ok) throw new Error(body.error?.message || 'Không thể bắt đầu bài kiểm tra.');
-      enter(body.data);
+      enter(authored
+        ? { id: body.data.id, status: body.data.status, startedAt: body.data.startedAt, responses: {}, fromLevel: eligibility!.fromLevel!, toLevel: eligibility!.toLevel!,
+            items: body.data.items.map((it: { itemId: string; type: string; prompt: Record<string, unknown> }) => ({ exerciseId: it.itemId, type: it.type, prompt: it.prompt })) }
+        : body.data);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -84,6 +95,15 @@ export function LevelSkipView({
 
   function setAnswer(item: LevelSkipItemDto, input: Record<string, unknown>) {
     if (!attempt) return;
+    if (authored) {
+      // Drafts stay on this device; only the final submission reaches the server.
+      setAnswers(prev => {
+        const next = { ...prev, [item.exerciseId]: input };
+        window.sessionStorage.setItem(draftKey(attempt.id), JSON.stringify(next));
+        return next;
+      });
+      return;
+    }
     setAnswers(prev => ({ ...prev, [item.exerciseId]: input }));
     const timers = saveTimers.current;
     clearTimeout(timers.get(item.exerciseId));
@@ -107,11 +127,13 @@ export function LevelSkipView({
     setBusy(true);
     setError(null);
     try {
-      await flushPending();
+      if (!authored) await flushPending();
       const keyName = `lingora:level-skip-key:${attempt.id}`;
       const submissionKey = window.sessionStorage.getItem(keyName) ?? crypto.randomUUID();
       window.sessionStorage.setItem(keyName, submissionKey);
-      const { response, body } = await post(`${base}/${attempt.id}/finalize`, { submissionKey });
+      const { response, body } = authored
+        ? await post(`/api/learner/assessments/attempts/${attempt.id}/finalize`, { submissionKey, responses: Object.fromEntries(Object.entries(answers).filter(([, v]) => answered(v))) })
+        : await post(`${base}/${attempt.id}/finalize`, { submissionKey });
       setConfirmOpen(false);
       if (!response.ok) throw new Error(body.error?.message || 'Không thể nộp bài.');
       setResult(body.data);
@@ -166,8 +188,8 @@ export function LevelSkipView({
         {canStart ? (
           <>
             <p>
-              {eligibility.itemCount} câu hỏi từ {eligibility.fromLevel?.code}, đạt từ {eligibility.passPercent}% để lên cấp.
-              Hôm nay bạn còn {eligibility.attemptsLeftToday} lượt. Trong lúc làm sẽ không hiện đúng/sai.
+              {eligibility.itemCount} câu hỏi {authored ? 'do giáo viên soạn' : `từ ${eligibility.fromLevel?.code}`}, đạt từ {eligibility.passPercent}% để lên cấp.
+              {authored ? '' : ` Hôm nay bạn còn ${eligibility.attemptsLeftToday} lượt.`} Trong lúc làm sẽ không hiện đúng/sai.
             </p>
             {error && <p role="alert" className="alert-message">{error}</p>}
             <button type="button" id="levelSkipStart" className="btn btn-primary" onClick={start} disabled={busy}>
@@ -220,7 +242,7 @@ export function LevelSkipView({
   );
 }
 
-function ExerciseInput({ item, value, onChange, contentLang }: {
+export function ExerciseInput({ item, value, onChange, contentLang }: {
   item: LevelSkipItemDto;
   value: Record<string, unknown> | undefined;
   onChange: (input: Record<string, unknown>) => void;
