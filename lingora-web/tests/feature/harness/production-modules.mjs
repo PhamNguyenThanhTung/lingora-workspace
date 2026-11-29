@@ -26,7 +26,7 @@ export async function compileProductionModules() {
     attemptDetailApi: 'src/app/api/learner/contexts/[contextId]/lessons/[lessonId]/attempts/[attemptId]/route.ts',
     responsesApi: 'src/app/api/learner/contexts/[contextId]/lessons/[lessonId]/attempts/[attemptId]/responses/route.ts',
     finalizeApi: 'src/app/api/learner/contexts/[contextId]/lessons/[lessonId]/attempts/[attemptId]/finalize/route.ts',
-    reviewPage: 'src/app/review/page.tsx',
+    reviewPage: 'src/app/review/page.ts',
     profilePage: 'src/app/profile/page.tsx',
     questsPage: 'src/app/quests/page.tsx',
     sectionsPage: 'src/app/learn/[contextId]/sections/page.tsx',

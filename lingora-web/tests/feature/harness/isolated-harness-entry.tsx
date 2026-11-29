@@ -7,7 +7,6 @@ import { LessonPlayerView } from '../../../src/app/learn/[contextId]/[lessonId]/
 import { WritingPracticeModal } from '../../../src/app/learn/[contextId]/[lessonId]/WritingPracticeModal';
 import { WritingDueSection } from '../../../src/app/write/WritingDueSection';
 import { LevelSkipView } from '../../../src/app/learn/[contextId]/level-skip/LevelSkipView';
-import { ReviewView } from '../../../src/app/review/ReviewView';
 import { ProfileView } from '../../../src/app/profile/ProfileView';
 import { QuestsView } from '../../../src/app/quests/QuestsView';
 import { SectionsView } from '../../../src/app/learn/[contextId]/sections/SectionsView';
@@ -201,7 +200,6 @@ function renderPage(page: any) {
   if (page.kind === 'catalogue') return <CatalogueView {...page.props} />;
   if (page.kind === 'lessonPlayer') return <LessonPlayerView {...page.props} />;
   if (page.kind === 'writingPractice') return <WritingPracticeModal {...page.props} />;
-  if (page.kind === 'review') return <ReviewView {...page.props} />;
   if (page.kind === 'profile') return <ProfileView {...page.props} />;
   if (page.kind === 'quests') return <QuestsView {...page.props} />;
   if (page.kind === 'sections') return <SectionsView {...page.props} />;
@@ -239,8 +237,6 @@ function HarnessRoot() {
       );
     case 'writing-due':
       return <WritingDueSection contextId="11111111-1111-4111-8111-111111111112" dueCount={2} contentLang="ja" />;
-    case 'review':
-      return <ReviewView learner={{ id: '11111111-1111-4111-8111-111111111111' }} />;
     case 'writing-practice':
     case 'writing-practice-animation-only':
     case 'writing-practice-guided-only':

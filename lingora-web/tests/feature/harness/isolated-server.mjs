@@ -134,7 +134,7 @@ export async function startIsolatedServer(port = 3019) {
 
     await requests.run(store, async () => {
       try {
-        const pageKinds = { '/login': 'login', '/home': 'home', '/review': 'review', '/profile': 'profile', '/quests': 'quests' };
+        const pageKinds = { '/login': 'login', '/home': 'home', '/profile': 'profile', '/quests': 'quests' };
         if (pageKinds[url.pathname]) {
           const kind = pageKinds[url.pathname];
           const element = await modules[`${kind}Page`].default();
