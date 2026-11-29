@@ -1,10 +1,11 @@
 import React from 'react';
 import type { HomeDto } from '../../../../server/context/home-dto.ts';
 import { getSections, languageName } from '../../../../components/learner/helpers.ts';
+import type { LevelSkipEligibilityDto } from '../../../../server/level-skip/dto.ts';
 import styles from './sections.module.css';
 
 /** Overview of the levels ("phần") of a path. View only; the "jump ahead" action arrives in phase 2. */
-export function SectionsView({ data, errorMessage }: { data?: HomeDto; errorMessage?: string }) {
+export function SectionsView({ data, errorMessage, skip = null }: { data?: HomeDto; errorMessage?: string; skip?: LevelSkipEligibilityDto | null }) {
   if (!data) {
     return (
       <main className="content-area">
@@ -76,6 +77,20 @@ export function SectionsView({ data, errorMessage }: { data?: HomeDto; errorMess
                     </span>
                     <p className={styles.meta}>{requiredDone}/{requiredTotal} bài bắt buộc đã hoàn thành</p>
                   </>
+                )}
+                {skip?.toLevel?.id === section.levelId && (skip.canSkip || skip.reason === 'DAILY_LIMIT') && (
+                  skip.canSkip ? (
+                    <a href={`/learn/${data.selectedContextId}/level-skip`} className={styles.cta} id="levelSkipButton">
+                      {skip.openAttemptId ? 'Làm tiếp bài kiểm tra' : `Kiểm tra để nhảy tới ${section.levelCode}`}
+                    </a>
+                  ) : (
+                    <>
+                      <button type="button" className={styles.cta} id="levelSkipButton" disabled>
+                        Kiểm tra để nhảy tới {section.levelCode}
+                      </button>
+                      <p className={styles.meta} id="levelSkipLimit">Hết lượt hôm nay, thử lại ngày mai</p>
+                    </>
+                  )
                 )}
                 {section.state === 'CURRENT' && (
                   <a href="/home" className={styles.cta} id={`sectionContinue-${section.levelId}`}>Tiếp tục</a>
