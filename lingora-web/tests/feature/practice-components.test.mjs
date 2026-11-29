@@ -446,6 +446,9 @@ test('EXT-01: in-lesson review card displays Japanese reading and romanization a
   server.fixture.xpEvents = [];
   server.fixture.vocabularyConcepts = [
     ...(server.fixture.vocabularyConcepts ?? []),
+    warmUpConcept('w1'),
+    warmUpConcept('w2'),
+    warmUpConcept('w3'),
     {
       id: 'vocab-concept-ja-warmup',
       canonicalForm: '学生',
@@ -460,20 +463,20 @@ test('EXT-01: in-lesson review card displays Japanese reading and romanization a
   ];
   server.fixture.srsCards = [
     warmUpCard('vocab-concept-ja-warmup', 400),
+    warmUpCard('vocab-concept-w1', 300),
+    warmUpCard('vocab-concept-w2', 200),
+    warmUpCard('vocab-concept-w3', 100),
   ];
 
   try {
     await withLearner(async (page) => {
       await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
+      const sessionReady = page.waitForResponse((r) => r.url().endsWith('/api/srs/sessions') && r.request().method() === 'POST');
       await page.locator('#startPracticeBtn').click();
+      await sessionReady;
       await page.locator('#activeExerciseCard input[value="opt-1"]').click();
       await page.locator('#submitResponseBtn').click();
-      // One card: it lands after Q1 or Q2 (seeded by the attempt id), never before Q1.
-      await page.locator('#inLessonReviewCard').or(page.locator('#fillBlankInput')).first().waitFor({ state: 'visible' });
-      if (!(await page.locator('#inLessonReviewCard').isVisible())) {
-        await page.locator('#fillBlankInput').fill('meet');
-        await page.locator('#submitResponseBtn').click();
-      }
+      // 4 cards over 4 slots: the most overdue card (the Japanese one) always lands right after Q1.
       await page.locator('#inLessonReviewCard').waitFor({ state: 'visible' });
       assert.equal((await page.locator('#inLessonReviewCard .srs-canonical-form').textContent()).trim(), '学生');
       assert.equal(await page.locator('#inLessonReviewCard .srs-phonetic').count(), 0);
