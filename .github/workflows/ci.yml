@@ -91,3 +91,43 @@ jobs:
         run: |
           npm run test:integration:japanese
           npm run test:integration:chinese
+
+  e2e:
+    name: Browser e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: |
+          npm run db:product:generate
+          node lingora-web/scripts/prepare-prisma-runtime.mjs
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # The suites start `next start`, which needs a production build.
+      - name: Build web app
+        run: npm run build
+
+      # Each script boots a throwaway embedded PostgreSQL and a real Next.js server.
+      - name: Learning MVP
+        run: npm run test:e2e:learning
+
+      - name: Onboarding
+        run: npm run test:e2e:onboarding
+
+      - name: Home, path and gamification
+        run: npm run test:e2e:gamification
+
+      - name: Writing practice
+        run: npm run test:e2e:writing
