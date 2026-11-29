@@ -59,7 +59,7 @@ Các PR xếp chồng nên "MERGED" trên #45-#47 chỉ là merge vào nhánh n�
 
 - B6: gỡ trang `/review` (còn nhiều test e2e Postgres dùng `/review`, cần chạy được DB mới sửa an toàn). Hiện `/review` không còn link dẫn tới và chỉ tạo phiên MEANING.
 - Giai đoạn 3 (plan E): rương thưởng, avatar, cài đặt hồ sơ.
-- Plan F, assessment learner runtime: **bị chặn**, xem mục 6.
+- Plan F, assessment learner runtime: **đã làm** (PR #52, #53 merged); còn thiếu luồng duyệt/xuất bản phiên bản đề ở Admin (plan E), xem mục 6.
 
 ## 5. Việc của chủ dự án
 
@@ -72,7 +72,9 @@ Các PR xếp chồng nên "MERGED" trên #45-#47 chỉ là merge vào nhánh n�
 
 ## 6. Chưa kiểm chứng và vướng mắc
 
-- Plan F bị chặn bởi hai điều ở schema hiện tại: (1) `AssessmentBlueprint.config` của Admin chỉ lưu `{shuffleItems, shuffleOptions}`, **không có bảng band → Level**, nên không thể suy ra Level đề xuất từ điểm; (2) `app_private.assessment_responses` có trigger chặn UPDATE, nên không lưu nháp rồi sửa được. Cần quyết định thiết kế (thêm band vào blueprint ở Admin, cách lưu đáp án) trước khi code.
+- Plan F: giải pháp thiết kế đã chốt. Band suy ra từ điểm (đạt từ 80%; PLACEMENT chọn Level đầu tiên chưa đạt), đáp án chỉ ghi một lần lúc nộp (trigger chặn UPDATE nên nháp lưu ở sessionStorage), PLACEMENT chạy sau onboarding và re-base context nếu chưa hoàn thành bài nào. Đã kiểm chứng trên production ngày 2026-11-29: LEVEL_UP N5→N4 với đề do GV soạn (6 câu), điểm 100%, +20 XP, DB ghi attempt/result/6 response, working level lên N4. **Chưa kiểm chứng:** PLACEMENT (chưa có blueprint PLACEMENT), huy hiệu và hiển thị XP sau nộp, rollback khi context đổi (409), replay cùng submission key. Chưa có e2e Postgres cho đường này; chỉ có test banding/hash.
+- Admin chưa có API/giao diện duyệt và xuất bản `AssessmentVersion` (plan E). Lần test trên đặt PUBLISHED trực tiếp bằng SQL, sau đó ARCHIVED.
+- Admin DB production chậm (~1s/query); transaction mặc định 5s gây 503 khi đổi phân công, đã nâng lên 30s (PR #53).
 - Integration/e2e Postgres của plan B, C, D chưa chạy được (không có DB trong môi trường làm việc). Migration D1a/D1b chưa áp lên DB nào.
 
 - Public production sau các PR #34–#37: chưa nghiệm thu public (`PUBLIC_NOT_VERIFIED`).
