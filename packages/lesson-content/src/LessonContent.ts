@@ -22,9 +22,12 @@ import type {
 import { isSafeRichTextUrl } from './schema.ts';
 import {
   formatReading,
+  getBaseLanguageCode,
+  isValidJapaneseReading,
   normalizeLanguageCode,
   resolveContentLang,
 } from './language.ts';
+import { SpeakButton } from './speech.ts';
 
 const h = React.createElement;
 
@@ -42,6 +45,8 @@ export interface LessonContentProps {
   className?: string;
   locale?: string;
   languageCode?: string | null;
+  /** Show pronunciation buttons (learner app). Off by default so the admin preview stays silent. */
+  enableSpeech?: boolean;
   onStartWritingPractice?: (character: {
     characterId: string;
     blockKey?: string;
@@ -212,10 +217,37 @@ function renderExampleBlock(
   );
 }
 
+/**
+ * Text handed to speech synthesis for a vocabulary item. Japanese uses the kana
+ * reading so the voice does not mis-read kanji; other languages speak the written form.
+ */
+export function getVocabularySpeechText(
+  snap: { canonicalForm?: string | null; reading?: string | null },
+  contentLang?: string | null
+): string {
+  const form = (snap.canonicalForm || '').trim();
+  const reading = (snap.reading || '').trim();
+  if (getBaseLanguageCode(contentLang) === 'ja' && reading && isValidJapaneseReading(reading)) {
+    return reading;
+  }
+  return form;
+}
+
+function renderSpeakButton(
+  enableSpeech: boolean | undefined,
+  text: string,
+  contentLang: string | undefined,
+  label: string
+): React.ReactNode {
+  if (!enableSpeech || !contentLang || !text.trim()) return null;
+  return h(SpeakButton, { text, languageCode: contentLang, ariaLabel: label });
+}
+
 function renderDialogueBlock(
   block: { content: DialogueContent },
   key: string,
-  contentLang?: string
+  contentLang?: string,
+  enableSpeech?: boolean
 ): React.ReactNode {
   return h(
     'div',
@@ -264,7 +296,8 @@ function renderDialogueBlock(
               style: { fontSize: 'var(--font-size-body, 16px)', color: 'var(--text-main, #172033)' },
             },
             line.text
-          )
+          ),
+          renderSpeakButton(enableSpeech, line.text, contentLang, `Nghe phát âm: ${line.text}`)
         ),
         line.translation
           ? h(
@@ -758,7 +791,8 @@ function renderUnsupportedBlock(
 function renderVocabularySection(
   vocabulary: PublicVocabularyDto[],
   locale = 'vi',
-  contentLang?: string
+  contentLang?: string,
+  enableSpeech?: boolean
 ): React.ReactNode {
   if (!vocabulary || vocabulary.length === 0) return null;
 
@@ -831,6 +865,12 @@ function renderVocabularySection(
                 },
               },
               snap.canonicalForm || ''
+            ),
+            renderSpeakButton(
+              enableSpeech,
+              getVocabularySpeechText(snap, contentLang),
+              contentLang,
+              `Nghe phát âm: ${snap.canonicalForm || ''}`
             ),
             formattedReading
               ? h(
@@ -1310,7 +1350,7 @@ export function LessonContent(props: LessonContentProps): React.ReactElement {
         renderedBlocks.push(renderExampleBlock(block as any, key, contentLang));
         break;
       case 'DIALOGUE':
-        renderedBlocks.push(renderDialogueBlock(block as any, key, contentLang));
+        renderedBlocks.push(renderDialogueBlock(block as any, key, contentLang, props.enableSpeech));
         break;
       case 'CALLOUT':
         renderedBlocks.push(renderCalloutBlock(block as any, key));
@@ -1331,7 +1371,7 @@ export function LessonContent(props: LessonContentProps): React.ReactElement {
           h(
             React.Fragment,
             { key },
-            renderVocabularySection(vocabulary, props.locale, contentLang)
+            renderVocabularySection(vocabulary, props.locale, contentLang, props.enableSpeech)
           )
         );
         break;
@@ -1365,7 +1405,7 @@ export function LessonContent(props: LessonContentProps): React.ReactElement {
       renderedBlocks
     ),
     !hasExplicitVocabBlock && vocabulary.length > 0
-      ? renderVocabularySection(vocabulary, props.locale, contentLang)
+      ? renderVocabularySection(vocabulary, props.locale, contentLang, props.enableSpeech)
       : null,
     exercises.length > 0
       ? renderExercisesSection(exercises, audioErrors, handleAudioError, contentLang)
