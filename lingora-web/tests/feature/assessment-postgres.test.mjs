@@ -7,6 +7,7 @@ import { createPracticeFixture } from './harness/practice-db-fixture.mjs';
 import { setLearnerPrismaForTest } from '../../src/server/db/index.ts';
 import { startAssessmentAttempt, finalizeAssessmentAttempt, getAssessmentAvailability } from '../../src/server/assessment/service.ts';
 import { ASSESSMENT_XP } from '../../src/server/assessment/dto.ts';
+import { submitTeacherLesson } from '../../../lingora-admin/src/server/lessons/index.ts';
 
 const db = new PrismaClient({ datasources: { db: { url: validateOwnedDatabaseUrl().ownedUrl } } });
 after(async () => { setLearnerPrismaForTest(null); await db.$disconnect(); });
@@ -19,6 +20,46 @@ async function publishAssessment(f, purpose, { nextLevelId = null } = {}) {
   const blueprint = await db.assessmentBlueprint.create({
     data: { createdBy: f.admin, languageId: f.lang, frameworkId: f.framework, courseId: f.course, purpose, targetLevelId, nextLevelId },
   });
+  // Assessment items are authored on a new DRAFT revision of the lesson, which is then submitted (the published one is frozen).
+  const draft = await db.lessonRevision.create({
+    data: {
+      lessonId: f.lesson, revisionNo: 2, assignmentId: f.assignment, creationAssignmentEpisodeId: f.episode, status: 'DRAFT',
+      contentSchemaVersion: 0, title: { en: 'Assessment draft' }, contentBlocks: [{ type: 'paragraph', text: 'Assessment draft' }],
+      createdBy: f.teacher, lastEditedBy: f.teacher,
+    },
+  });
+  const itemRevisions = [];
+  for (const position of [1, 2]) {
+    const fingerprint = `assessment-${randomUUID()}`;
+    const item = await db.itemIdentity.create({ data: { origin: 'ASSESSMENT', createdBy: f.teacher, exactFingerprint: fingerprint } });
+    const revision = await db.itemRevision.create({
+      data: {
+        itemId: item.id, revisionNo: 1, type: 'MCQ', exactFingerprint: fingerprint, createdBy: f.teacher,
+        promptData: { prompt: `Q${position}`, options: [{ id: 'opt-1', text: 'Right' }, { id: 'opt-2', text: 'Wrong' }] },
+        creationAssignmentEpisodeId: f.episode, authoringLessonRevisionId: draft.id,
+        assessmentBlueprintId: blueprint.id, blueprintGeneration: 1n,
+      },
+    });
+    await db.itemGradingSecret.create({ data: { itemRevisionId: revision.id, gradingData: { correctOptionId: 'opt-1' } } });
+    itemRevisions.push({ item, revision, position });
+  }
+  // Submitting needs at least one core practice exercise on the revision.
+  const practiceFp = `practice-${randomUUID()}`;
+  const practice = await db.itemIdentity.create({ data: { origin: 'PRACTICE', createdBy: f.teacher, exactFingerprint: practiceFp } });
+  const practiceRev = await db.itemRevision.create({
+    data: {
+      itemId: practice.id, revisionNo: 1, type: 'MCQ', exactFingerprint: practiceFp, createdBy: f.teacher,
+      promptData: { prompt: 'Practice', options: [{ id: 'opt-1', text: 'Right' }, { id: 'opt-2', text: 'Wrong' }] },
+      creationAssignmentEpisodeId: f.episode, authoringLessonRevisionId: draft.id,
+    },
+  });
+  await db.itemGradingSecret.create({ data: { itemRevisionId: practiceRev.id, gradingData: { correctOptionId: 'opt-1' } } });
+  await db.lessonExercise.create({ data: { lessonRevisionId: draft.id, itemId: practice.id, itemRevisionId: practiceRev.id, position: 1, isCore: true } });
+  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: f.lesson } });
+  const submitted = await submitTeacherLesson(f.teacher, f.lesson, { revisionId: draft.id, expectedLessonRowVersion: lesson.rowVersion.toString(), expectedRevisionRowVersion: '1' }, db);
+  assert.equal(submitted.status, 200, JSON.stringify(submitted));
+  await db.itemRevision.updateMany({ where: { authoringLessonRevisionId: draft.id, frozenAt: null }, data: { frozenAt: new Date() } }); // no-op when submit already froze them
+  const review = await db.revisionReview.findFirstOrThrow({ where: { lessonRevisionId: draft.id, action: 'SUBMIT' } });
   const version = await db.assessmentVersion.create({
     data: {
       blueprintId: blueprint.id, versionNo: 1, blueprintGeneration: 1n, assemblyInputHash: randomUUID(),
@@ -29,23 +70,11 @@ async function publishAssessment(f, purpose, { nextLevelId = null } = {}) {
       status: 'PUBLISHED', isActive: true, approvedBy: f.admin, approvedAt: new Date(), publishedBy: f.admin, publishedAt: new Date(),
     },
   });
-  const review = await db.revisionReview.findFirstOrThrow({ where: { lessonRevisionId: f.revision, action: 'SUBMIT' } });
   const itemIds = [];
-  for (const position of [1, 2]) {
-    const fingerprint = `assessment-${randomUUID()}`;
-    const item = await db.itemIdentity.create({ data: { origin: 'ASSESSMENT', createdBy: f.teacher, exactFingerprint: fingerprint } });
-    const revision = await db.itemRevision.create({
-      data: {
-        itemId: item.id, revisionNo: 1, type: 'MCQ', exactFingerprint: fingerprint, createdBy: f.teacher,
-        promptData: { prompt: `Q${position}`, options: [{ id: 'opt-1', text: 'Right' }, { id: 'opt-2', text: 'Wrong' }] },
-        creationAssignmentEpisodeId: f.episode, authoringLessonRevisionId: f.revision,
-        assessmentBlueprintId: blueprint.id, blueprintGeneration: 1n, frozenAt: new Date(),
-      },
-    });
-    await db.itemGradingSecret.create({ data: { itemRevisionId: revision.id, gradingData: { correctOptionId: 'opt-1' } } });
+  for (const { item, revision, position } of itemRevisions) {
     const versionItem = await db.assessmentVersionItem.create({
       data: {
-        assessmentVersionId: version.id, itemRevisionId: revision.id, itemId: item.id, sourceLessonRevisionId: f.revision,
+        assessmentVersionId: version.id, itemRevisionId: revision.id, itemId: item.id, sourceLessonRevisionId: draft.id,
         sourceSubmissionId: review.id, contributionAssignmentEpisodeId: review.assignmentEpisodeId, position, weight: 1,
       },
     });
