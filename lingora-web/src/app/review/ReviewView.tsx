@@ -5,7 +5,7 @@ import type { CandidateStrokeInput } from '@lingora/lesson-content';
 import { formatReading, getVocabularySpeechText, resolveContentLang, SpeakButton } from '@lingora/lesson-content';
 import type { SrsFrontPromptCardDto, SrsRevealedCardDto } from '../../server/srs/session-service.ts';
 import type { ReviewContextOptionDto } from '../../server/srs/review-options.ts';
-import { WritingSrsAttempt } from './WritingSrsAttempt.tsx';
+import { WritingSrsAttempt } from '../write/WritingSrsAttempt.tsx';
 
 interface ReviewViewProps {
   learner?: {
@@ -177,7 +177,7 @@ export function ReviewView({ learner, contexts = [], preselectedContextId = null
       const response = await fetch('/api/srs/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ limit: 20, ...(selectedContextId ? { contextId: selectedContextId } : {}) }),
+        body: JSON.stringify({ limit: 20, skills: ['MEANING'], ...(selectedContextId ? { contextId: selectedContextId } : {}) }),
       });
       const result = await response.json();
       if (!response.ok) {
