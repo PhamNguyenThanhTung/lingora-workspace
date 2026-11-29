@@ -4,6 +4,7 @@ import { LearnerShell } from '../../components/learner/LearnerShell.tsx';
 import { loadLearnerHomeRemembering } from '../../components/learner/load-shell.ts';
 import { toShellData } from '../../components/learner/helpers.ts';
 import { listFreePracticeCharacters } from '../../server/writing/free-practice-service.ts';
+import { countDueWritingCards } from '../../server/srs/session-service.ts';
 import { WriteHub } from './WriteHub.tsx';
 
 export const dynamic = 'force-dynamic';
@@ -36,9 +37,11 @@ export default async function WritePage(props?: { searchParams?: Promise<{ conte
   const contextId = shell.selectedContextId;
   let characters: Awaited<ReturnType<typeof listFreePracticeCharacters>> = [];
   let loadError: string | null = null;
+  let writingDueCount = 0;
   if (contextId) {
     try {
       characters = await listFreePracticeCharacters(contextId, result.data.learner.id);
+      writingDueCount = await countDueWritingCards(result.data.learner.id, contextId).catch(() => 0);
     } catch (err: any) {
       loadError = err?.error?.message || err?.message || 'Không thể tải danh sách chữ.';
     }
@@ -51,7 +54,7 @@ export default async function WritePage(props?: { searchParams?: Promise<{ conte
           <p className="alert-message">{loadError}</p>
         </div>
       ) : contextId && characters.length > 0 ? (
-        <WriteHub contextId={contextId} characters={characters} />
+        <WriteHub contextId={contextId} characters={characters} writingDueCount={writingDueCount} />
       ) : (
         <div id="writeView">
           <h1 style={{ fontSize: 'var(--font-size-title)', fontWeight: 800, marginBottom: 14 }}>Luyện viết</h1>
