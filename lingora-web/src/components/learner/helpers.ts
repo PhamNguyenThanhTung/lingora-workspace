@@ -53,10 +53,6 @@ export function visibleQuests(home: Pick<ShellData, 'quests' | 'reviewDue'>) {
   );
 }
 
-export function reviewHrefFor(selectedContextId: string | null | undefined): string {
-  return selectedContextId ? `/review?contextId=${selectedContextId}` : '/review';
-}
-
 /** Sections of the path, exactly as the server sends them (plan §2.1). */
 export function getSections(home: Pick<Partial<HomeDto>, 'sections'>): PathSectionDto[] {
   return home.sections ?? [];

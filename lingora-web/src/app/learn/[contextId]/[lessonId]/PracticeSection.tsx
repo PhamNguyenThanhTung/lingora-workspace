@@ -5,7 +5,12 @@ import { useRouter } from 'next/navigation';
 import { exerciseTypeLabel } from '@lingora/lesson-content/LessonContent';
 import { resolveContentLang, SpeakButton } from '@lingora/lesson-content';
 import type { LearnerExerciseDto, PracticeAttemptDto } from '../../../../server/lessons/dto.ts';
-import { WarmUpStep, WARM_UP_LIMIT, type WarmUpSessionDto } from './WarmUpStep.tsx';
+import {
+  InLessonReviewCard,
+  isMeaningCard,
+  type InLessonReviewSessionDto,
+} from './InLessonReviewCard.tsx';
+import { IN_LESSON_REVIEW_LIMIT, planReviewSlots } from './in-lesson-review.ts';
 
 interface PracticeSectionProps {
   contextId: string;
@@ -57,8 +62,16 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
   const [dismissedSeq, setDismissedSeq] = useState(-1);
   const [sessionOpen, setSessionOpen] = useState(true);
   const [confirmExit, setConfirmExit] = useState(false);
-  const [warmUpSession, setWarmUpSession] = useState<WarmUpSessionDto | null>(null);
-  const [warmUpOffered, setWarmUpOffered] = useState(!!initialAttempt);
+  // Old SRS cards mixed between lesson questions. `slots[k]` is the lesson question index after
+  // which review card k is shown; `handled` counts slots already shown or skipped.
+  const [review, setReview] = useState<{
+    sessionId: string;
+    total: number;
+    slots: number[];
+    handled: number;
+    current: InLessonReviewSessionDto | null;
+  } | null>(null);
+  const reviewInitFor = useRef<string | null>(null);
   const [finalizeReward, setFinalizeReward] = useState<{
     lessonXp: number;
     questXp: number;
@@ -94,11 +107,11 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
 
   // F4: the session is a full-screen overlay; stop the lesson page behind it from scrolling.
   useEffect(() => {
-    if (!sessionActive && !warmUpSession) return;
+    if (!sessionActive) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
-  }, [sessionActive, warmUpSession]);
+  }, [sessionActive]);
 
   // F3: once the learner starts answering the next question, the previous result banner is stale.
   const hasDraftAnswer = selectedOptionId !== '' || textInput !== '' || reorderTokens.length > 0;
@@ -179,35 +192,102 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
   const handleStartAttempt = () => execute({ kind: 'start', path: prefix,
     body: { attemptId: crypto.randomUUID(), expectedPublishedRevisionId: revisionId } });
 
-  /**
-   * "Ôn nhanh": before the exercises, offer up to 3 due SRS cards of this context's language.
-   * The SRS session is independent of the lesson attempt, so it never touches score/XP/accuracy.
-   * No due cards, a writing card, or any SRS error -> start the lesson as usual.
-   */
-  async function handleStartPractice() {
-    if (blocked) return;
-    if (warmUpOffered) { void handleStartAttempt(); return; }
-    setWarmUpOffered(true);
-    setIsActionPending(true);
+  const reviewStorageKey = (attemptId: string) => `lingora:ilr:${attemptId}`;
+
+  function persistReview(attemptId: string, state: { sessionId: string; total: number; slots: number[]; handled: number }) {
     try {
-      const response = await fetch('/api/srs/sessions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ limit: WARM_UP_LIMIT, contextId, excludeLessonId: lessonId }),
-      });
-      if (response.ok) {
-        const session = (await response.json())?.data as WarmUpSessionDto | undefined;
-        if (session?.status === 'ACTIVE' && session.currentItem && !('skill' in session.currentItem)) {
-          setWarmUpSession(session);
+      window.sessionStorage.setItem(reviewStorageKey(attemptId), JSON.stringify(state));
+    } catch { /* storage unavailable: slots are recomputed from the attempt id */ }
+  }
+
+  function dropReview(attemptId: string | undefined, sessionId: string | undefined, complete: boolean) {
+    if (attemptId) {
+      try { window.sessionStorage.removeItem(reviewStorageKey(attemptId)); } catch { /* ignore */ }
+    }
+    if (complete && sessionId) {
+      void fetch(`/api/srs/sessions/${sessionId}/complete`, { method: 'POST' }).catch(() => {});
+    }
+  }
+
+  /**
+   * Mixes up to IN_LESSON_REVIEW_LIMIT old MEANING cards between lesson questions. The SRS session
+   * is independent of the lesson attempt (score, XP, progress bar). Any SRS problem -> no review.
+   */
+  async function initInLessonReview(attemptId: string) {
+    try {
+      let stored: { sessionId: string; total: number; slots: number[]; handled: number } | null = null;
+      try {
+        const raw = window.sessionStorage.getItem(reviewStorageKey(attemptId));
+        stored = raw ? JSON.parse(raw) : null;
+      } catch { stored = null; }
+
+      if (stored?.sessionId) {
+        const res = await fetch(`/api/srs/sessions/${stored.sessionId}`, { cache: 'no-store' });
+        const session = res.ok ? ((await res.json())?.data as InLessonReviewSessionDto | undefined) : undefined;
+        if (session?.status === 'ACTIVE' && isMeaningCard(session.currentItem)) {
+          setReview({ ...stored, current: session });
           return;
         }
+        dropReview(attemptId, undefined, false);
+        return;
       }
+
+      const res = await fetch('/api/srs/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit: IN_LESSON_REVIEW_LIMIT, contextId, excludeLessonId: lessonId, skills: ['MEANING'] }),
+      });
+      const session = res.ok ? ((await res.json())?.data as InLessonReviewSessionDto | undefined) : undefined;
+      if (!session || session.status !== 'ACTIVE' || !isMeaningCard(session.currentItem)) return;
+      const slots = planReviewSlots(attemptId, coreExercises.length, session.progress.total);
+      if (slots.length === 0) { dropReview(undefined, session.sessionId, true); return; }
+      const state = { sessionId: session.sessionId, total: slots.length, slots, handled: 0 };
+      persistReview(attemptId, state);
+      setReview({ ...state, current: session });
     } catch {
-      // SRS unavailable: the lesson must proceed normally, without an error.
-    } finally {
-      setIsActionPending(false);
+      // SRS unavailable: the lesson goes on without review cards, no error shown.
     }
-    void handleStartAttempt();
+  }
+
+  useEffect(() => {
+    if (!attempt || attempt.isCompleted || reviewInitFor.current === attempt.id) return;
+    reviewInitFor.current = attempt.id;
+    void initInLessonReview(attempt.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt?.id, attempt?.isCompleted]);
+
+  // Finished attempt: close the SRS session quietly and forget the stored state.
+  useEffect(() => {
+    if (attempt?.isCompleted && review) {
+      dropReview(attempt.id, review.sessionId, true);
+      setReview(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt?.isCompleted]);
+
+  // Slots the learner already passed (e.g. after a reload) are skipped, never shown late.
+  const passedSlots = review ? review.slots.filter((slot, i) => i >= review.handled && answered > slot + 1).length : 0;
+  const handledNow = review ? review.handled + passedSlots : 0;
+  const reviewPending =
+    !!review?.current &&
+    !!attempt?.nextExercise &&
+    !attempt.isCompleted &&
+    handledNow < review.slots.length &&
+    answered === review.slots[handledNow] + 1;
+
+  function handleReviewDone(outcome: 'REVIEWED' | 'SKIPPED', next: InLessonReviewSessionDto | null) {
+    if (!review || !attempt) return;
+    const handled = handledNow + 1;
+    const updated = { sessionId: review.sessionId, total: review.total, slots: review.slots, handled };
+    // A skipped or failed card ends the review for this attempt; only a rated card continues.
+    const keepGoing = outcome === 'REVIEWED' && next !== null && handled < review.slots.length;
+    if (!keepGoing) {
+      dropReview(attempt.id, review.sessionId, true);
+      setReview(null);
+      return;
+    }
+    persistReview(attempt.id, updated);
+    setReview({ ...updated, current: next });
   }
 
   const handleSubmitResponse = () => {
@@ -238,7 +318,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
   // Keyboard: 1-9 pick an option, Enter submits (unless focus is on a button/link).
   const kb = useRef({ active: false, type: '', optionIds: [] as string[], inputBlocked: false, blocked: false, hasNext: false });
   kb.current = {
-    active: sessionActive && !confirmExit,
+    active: sessionActive && !confirmExit && !reviewPending,
     type: attempt?.nextExercise?.type ?? '',
     optionIds: shuffledOptions.map((o) => o.id),
     inputBlocked,
@@ -338,18 +418,6 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
       {/* Stale / Action Alert (inline only while the full-screen session is closed) */}
       {!sessionActive && alertNode}
 
-      {/* "Ôn nhanh" warm-up shown before the exercises; skippable and outside lesson scoring */}
-      {warmUpSession && !attempt && (
-        <WarmUpStep
-          session={warmUpSession}
-          languageCode={languageCode}
-          onFinish={() => {
-            setWarmUpSession(null);
-            void handleStartAttempt();
-          }}
-        />
-      )}
-
       {/* State 1: No attempt started yet */}
       {!attempt && (
         <div id="unstartedPracticeBox" style={{ textAlign: 'center', padding: '24px 16px' }}>
@@ -360,7 +428,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
             type="button"
             id="startPracticeBtn"
             className="btn btn-primary"
-            onClick={() => void handleStartPractice()}
+            onClick={() => void handleStartAttempt()}
             disabled={blocked}
           >
             {isActionPending ? 'Đang khởi tạo...' : 'Bắt đầu luyện tập'}
@@ -429,7 +497,19 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
               </span>
             </div>
 
-            {attempt.nextExercise && (
+            {reviewPending && review?.current && (
+              <InLessonReviewCard
+                key={review.current.currentItem!.cardId}
+                sessionId={review.sessionId}
+                card={review.current.currentItem!}
+                ordinal={handledNow + 1}
+                total={review.total}
+                languageCode={languageCode}
+                onDone={handleReviewDone}
+              />
+            )}
+
+            {!reviewPending && attempt.nextExercise && (
               <div
                 id="activeExerciseCard"
                 className="exercise-card"
@@ -663,7 +743,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                   </button>
                 </div>
               )}
-              {attempt.nextExercise ? (
+              {reviewPending ? null : attempt.nextExercise ? (
                 <button
                   type="button"
                   id="submitResponseBtn"
