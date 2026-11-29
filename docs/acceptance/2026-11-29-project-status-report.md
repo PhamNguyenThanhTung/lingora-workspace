@@ -59,7 +59,7 @@ Các PR xếp chồng nên "MERGED" trên #45-#47 chỉ là merge vào nhánh n�
 
 - B6: gỡ trang `/review` (còn nhiều test e2e Postgres dùng `/review`, cần chạy được DB mới sửa an toàn). Hiện `/review` không còn link dẫn tới và chỉ tạo phiên MEANING.
 - Giai đoạn 3 (plan E): rương thưởng, avatar, cài đặt hồ sơ.
-- Plan F, assessment learner runtime: **đã làm** (PR #52, #53 merged); còn thiếu luồng duyệt/xuất bản phiên bản đề ở Admin (plan E), xem mục 6.
+- Plan F, assessment learner runtime: **đã làm** (PR #52, #53, #56 merged). Plan E, duyệt và xuất bản phiên bản đề ở Admin: **đã làm** (PR #55), xem mục 6.
 
 ## 5. Việc của chủ dự án
 
@@ -72,8 +72,9 @@ Các PR xếp chồng nên "MERGED" trên #45-#47 chỉ là merge vào nhánh n�
 
 ## 6. Chưa kiểm chứng và vướng mắc
 
-- Plan F: giải pháp thiết kế đã chốt. Band suy ra từ điểm (đạt từ 80%; PLACEMENT chọn Level đầu tiên chưa đạt), đáp án chỉ ghi một lần lúc nộp (trigger chặn UPDATE nên nháp lưu ở sessionStorage), PLACEMENT chạy sau onboarding và re-base context nếu chưa hoàn thành bài nào. Đã kiểm chứng trên production ngày 2026-11-29: LEVEL_UP N5→N4 với đề do GV soạn (6 câu), điểm 100%, +20 XP, DB ghi attempt/result/6 response, working level lên N4. **Chưa kiểm chứng:** PLACEMENT (chưa có blueprint PLACEMENT), huy hiệu và hiển thị XP sau nộp, rollback khi context đổi (409), replay cùng submission key. Chưa có e2e Postgres cho đường này; chỉ có test banding/hash.
-- Admin chưa có API/giao diện duyệt và xuất bản `AssessmentVersion` (plan E). Lần test trên đặt PUBLISHED trực tiếp bằng SQL, sau đó ARCHIVED.
+- Plan F: giải pháp thiết kế đã chốt. Band suy ra từ điểm (đạt từ 80%; PLACEMENT chọn Level đầu tiên chưa đạt), đáp án chỉ ghi một lần lúc nộp (trigger chặn UPDATE nên nháp lưu ở sessionStorage), PLACEMENT chạy sau onboarding và re-base context nếu chưa hoàn thành bài nào. Đã kiểm chứng trên production ngày 2026-11-29: LEVEL_UP N5→N4 với đề do GV soạn (6 câu), điểm 100%, +20 XP, DB ghi attempt/result/6 response, working level lên N4, huy hiệu LEVEL_COMPLETED idempotent. PLACEMENT lần đầu trả 503 vì `self_report` ghi JSON null thay vì SQL NULL (vi phạm `learning_contexts_start_shape_check`); đã sửa ở PR #56 (`Prisma.DbNull`, thêm log lỗi bất ngờ). Sau sửa: finalize 200, điểm 100%, đề xuất N4, replay cùng key trả cùng kết quả, cùng key khác nội dung hoặc key mới trả 409 `ALREADY_FINALIZED`. **Chưa kiểm chứng trên production:** hàng DB sau placement (`start_source`, `start_result_id`, plan cũ REPLACED; context test đã ở N4 và chưa có bài hoàn thành nên chưa rõ bước re-base có thực thi), rollback 409 `CONTEXT_CHANGED`. Test Postgres cho start/finalize/PLACEMENT/LEVEL_UP/CONTEXT_CHANGED đã viết (PR #58, `npm run test:integration:assessment`) nhưng **chưa từng chạy**: CI không có Postgres.
+- Plan E đã làm (PR #55): API `POST /api/assessment-versions/{id}/transition` (APPROVE, REQUEST_CHANGES, PUBLISH, ARCHIVE, WITHDRAW) và nút trong Catalogue; PUBLISH tự lưu trữ version đang hoạt động cũ. Đã dùng trên production (APPROVE, 409 `STALE_VERSION`, PUBLISH). Còn lại trên production: version PLACEMENT `6a525311-…` vẫn PUBLISHED, bài 1 và bài 2 còn giao cho GV Test, cần dọn.
+- `loadNextLesson` đã ưu tiên bài mở của level đang học (PR #57), cùng quy tắc với đường học. Hai e2e Playwright (`learning-mvp-e2e`, `writing-practice-e2e`) vẫn mở `/review` (nay chỉ redirect về `/home`) và chưa viết lại. CI không chạy test `*-postgres` hay e2e.
 - Admin DB production chậm (~1s/query); transaction mặc định 5s gây 503 khi đổi phân công, đã nâng lên 30s (PR #53).
 - Integration/e2e Postgres của plan B, C, D chưa chạy được (không có DB trong môi trường làm việc). Migration D1a/D1b chưa áp lên DB nào.
 
