@@ -15,6 +15,7 @@ import {
   courseId,
   level1Id,
   level2Id,
+  level2Row,
   lesson1Id,
   lesson2Id,
 } from './harness/learner-fixture.mjs';
@@ -59,6 +60,22 @@ describe('Sprint 4: S4-01 Home and Learning Path', () => {
     };
     db = fixtureDb(state);
     setLearnerPrismaForTest(db);
+  });
+
+  test('buildLearningPath: after a level-skip, "continue" points at the working level, not the skipped lower level', async () => {
+    const unit2Id = 'dddddddd-1111-4111-8111-dddddddddddd';
+    const lesson4Id = 'dddddddd-2222-4222-8222-dddddddddddd';
+    state.units.push({ ...unitRow(), id: unit2Id, levelId: level2Id, position: 1, level: level2Row() });
+    const base = lessonRow();
+    state.lessons.push({ ...base, id: lesson4Id, unitId: unit2Id, position: 1, activeRevision: { ...base.activeRevision, lessonId: lesson4Id } });
+    // The learner skipped level 1: working level is level 2 and no level-1 lesson is completed.
+    state.contexts[0].workingLevelId = level2Id;
+    state.contexts[0].workingLevel = level2Row();
+
+    const res = await buildLearningPath(db, contextId, learnerId);
+    assert.equal(res.status, 'READY');
+    assert.ok(res.continueLearning);
+    assert.equal(res.continueLearning.lessonId, lesson4Id);
   });
 
   test('buildLearningPath: returns path nodes with COMPLETED, CURRENT, AVAILABLE, LOCKED, and COMING_SOON states', async () => {
