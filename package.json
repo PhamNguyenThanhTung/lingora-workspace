@@ -46,7 +46,6 @@
     "test:integration:gamification": "node scripts/local-test-db.mjs npm run test:integration:gamification -w lingora-web",
     "test:e2e:gamification": "node scripts/local-test-db.mjs npm run test:e2e:gamification -w lingora-web",
     "test:e2e:onboarding": "node scripts/local-test-db.mjs npm run test:e2e:onboarding -w lingora-web",
-    "test:e2e:srs": "node scripts/local-test-db.mjs npm run test:e2e:srs -w lingora-web",
     "test:e2e:writing": "npm run build && node scripts/local-test-db.mjs npm run test:e2e:writing -w lingora-web"
   },
   "devDependencies": {

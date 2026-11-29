@@ -423,11 +423,20 @@ async function run() {
       [LEARNER_ID],
     );
     assert.equal(due.rowCount, 1);
-    await page.goto(webOrigin + '/review');
-    await page.locator('#startReviewBtn').click();
-    await page.locator('#revealAnswerBtn').click();
-    await page.locator('#rateRememberedBtn').click();
-    await page.locator('#srsDoneBox').waitFor();
+    // The /review page was removed; word reviews now run through the learner SRS API.
+    await page.goto(webOrigin + '/home');
+    const srsApi = (target, payload) => page.evaluate(async ([url, body]) => {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: res.status, json: await res.json() };
+    }, [target, payload]);
+    const started = await srsApi('/api/learner/review/start', {});
+    assert.equal(started.status, 200, JSON.stringify(started.json));
+    const reviewed = await srsApi('/api/learner/review/respond', {
+      token: started.json.data.token,
+      operationKey: crypto.randomUUID(),
+      rating: 'REMEMBERED',
+    });
+    assert.equal(reviewed.status, 200, JSON.stringify(reviewed.json));
     await page.goto(webOrigin + '/home');
     await page.getByText('41 XP', { exact: true }).waitFor();
     assert.match(await page.locator('#dailyGoalDisplay').textContent(), /1 từ đã ôn/);
