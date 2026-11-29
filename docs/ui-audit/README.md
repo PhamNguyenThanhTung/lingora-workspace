@@ -1,5 +1,12 @@
 # Báo Cáo Kiểm Toán Toàn Diện Nền Tảng Lingora (Full Product Audit Report)
 
+> **Cập nhật 2026-11-29 — tài liệu này là ảnh chụp kiểm toán tháng 11/2026, không còn khớp hoàn toàn với mã nguồn.**
+> - Trang `/review` của **Learner** (ôn từ vựng ngắt quãng, nút `#startReviewBtn`, CTA Home `#reviewNavBtn`) đã bị gỡ; hiện chỉ còn `redirect('/home')`. Ôn từ vựng chạy qua `POST /api/learner/review/start|respond`; ôn viết nằm ở `/write`. `/review` và `/review/[submissionId]` của **Admin** (hàng đợi duyệt bài) vẫn còn và không đổi.
+> - Placement và level-up/level-skip của Learner **đã được triển khai** (`/learn/[contextId]/placement`, `/learn/[contextId]/level-skip`), không còn là NOT_IMPLEMENTED.
+> - Các route Learner mới chưa có trong bản kiểm toán: `/write`, `/quests`, `/profile`, `/auth/verify`, `/learn/[contextId]/sections`.
+> - Mục nào nhắc tới `/review` của Learner dưới đây là lịch sử, chưa được kiểm toán lại.
+
+
 > **Dự án**: Lingora — Nền tảng Học Ngôn ngữ Thông minh & Quản trị Đào tạo  
 > **Repository**: [https://github.com/PhamNguyenThanhTung/lingora-workspace](https://github.com/PhamNguyenThanhTung/lingora-workspace)  
 > **Thời điểm kiểm toán**: Tháng 11/2026  
@@ -64,7 +71,7 @@ flowchart TD
     RetryQueue --> Practice
     Practice -->|Vượt qua 100%| Summary["Bảng giải thích & Nạp Flashcard vào SRS"]
     Summary --> Home
-    Home -->|Thẻ đến hạn| SRS["Ôn tập Ngắt quãng FSRS (/review)"]
+    Home -->|Thẻ đến hạn| SRS["Ôn từ vựng trong bài học (API /api/learner/review) · Ôn viết tại /write"]
     SRS -->|Again / Hard / Good / Easy| FSRSUpdate["Cập nhật Thuật toán FSRS Scheduler"]
     FSRSUpdate --> Home
 ```

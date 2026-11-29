@@ -1,5 +1,12 @@
 # Lingora — Page Inventory & Surface Audit
 
+> **Cập nhật 2026-11-29 — tài liệu này là ảnh chụp kiểm toán tháng 11/2026, không còn khớp hoàn toàn với mã nguồn.**
+> - Trang `/review` của **Learner** (ôn từ vựng ngắt quãng, nút `#startReviewBtn`, CTA Home `#reviewNavBtn`) đã bị gỡ; hiện chỉ còn `redirect('/home')`. Ôn từ vựng chạy qua `POST /api/learner/review/start|respond`; ôn viết nằm ở `/write`. `/review` và `/review/[submissionId]` của **Admin** (hàng đợi duyệt bài) vẫn còn và không đổi.
+> - Placement và level-up/level-skip của Learner **đã được triển khai** (`/learn/[contextId]/placement`, `/learn/[contextId]/level-skip`), không còn là NOT_IMPLEMENTED.
+> - Các route Learner mới chưa có trong bản kiểm toán: `/write`, `/quests`, `/profile`, `/auth/verify`, `/learn/[contextId]/sections`.
+> - Mục nào nhắc tới `/review` của Learner dưới đây là lịch sử, chưa được kiểm toán lại.
+
+
 > [!TIP]
 > **HƯỚNG DẪN XEM ẢNH TRỰC QUAN:**
 > - Để xem ảnh chụp màn hình thực tế hiển thị to rõ nét của toàn bộ 80 ảnh, hãy mở file [**VISUAL_GALLERY.md**](./VISUAL_GALLERY.md) và bấm vào nút **`Preview`** ở góc trên cùng bên phải thanh công cụ editor (cạnh chữ `Raw`).
