@@ -228,14 +228,89 @@ Cờ chỉ bật cho những UUID có trong `WRITING_SRS_LEARNER_IDS` (`isWritin
 
 ## Bước 10. Vượt cấp (plan D): migration D1a, merge, rồi D1b
 
-Thứ tự bắt buộc (D1b làm hỏng code cũ nếu chạy sớm):
+Thứ tự bắt buộc (D1b làm hỏng code cũ nếu chạy sớm). Cả hai migration đều có `lock_timeout = 5s`.
 
-1. Chạy **D1a** `20261130010000_level_skip_attempts` trên production (additive, `lock_timeout 5s`). Dùng cùng cách như bước 3, với nhánh `feat/u5-level-skip`.
-2. Merge các PR #44, #45, #46, #47 theo thứ tự, chờ deploy.
-3. Chạy **D1b** `20261201010000_level_completed_per_level` (đổi unique index huy hiệu thành partial).
-4. Kiểm tra: `/learn/<contextId>/sections` hiện nút "Kiểm tra để nhảy tới ..." ở Level kế tiếp (khi Level đó có bài publish và Level hiện tại có từ 8 câu trở lên); làm đề, nộp, Level đổi, +20 XP.
+### 10a. Chạy D1a (TRƯỚC khi merge PR #48)
 
-Trước bước 1, nút vượt cấp tự ẩn (lỗi truy vấn bị bỏ qua), nên deploy sớm không gây lỗi trang. Level đã qua trước D1b không được cấp huy hiệu bù.
+Lấy migration từ nhánh của PR:
+
+```bash
+git fetch origin feat/u5-level-skip && git checkout --detach origin/feat/u5-level-skip
+```
+
+Xem trước SQL:
+
+```bash
+cat lingora-admin/prisma/product/migrations/20261130010000_level_skip_attempts/migration.sql
+```
+
+Nhập hai chuỗi kết nối **production** (giống bước 3):
+
+```bash
+read -rs -p "PROD DIRECT_URL: " DIRECT_URL && export DIRECT_URL && echo
+```
+
+```bash
+read -rs -p "PROD DATABASE_URL: " DATABASE_URL && export DATABASE_URL && echo
+```
+
+Xem trạng thái trước khi chạy:
+
+```bash
+npx prisma migrate status --schema lingora-admin/prisma/product/schema.prisma
+```
+
+Kết quả mong đợi: chỉ **hai** migration chưa chạy là `20261130010000_level_skip_attempts` và `20261201010000_level_completed_per_level`. **Đừng chạy `migrate deploy` lúc này**, vì nó sẽ chạy cả D1b. Chạy riêng D1a bằng `db execute`:
+
+```bash
+npx prisma db execute --schema lingora-admin/prisma/product/schema.prisma --file lingora-admin/prisma/product/migrations/20261130010000_level_skip_attempts/migration.sql
+```
+
+Đánh dấu D1a đã áp dụng để Prisma không chạy lại:
+
+```bash
+npx prisma migrate resolve --applied 20261130010000_level_skip_attempts --schema lingora-admin/prisma/product/schema.prisma
+```
+
+```bash
+unset DIRECT_URL DATABASE_URL && git checkout main
+```
+
+### 10b. Merge PR #48
+
+Chờ CI xanh, merge, chờ Vercel deploy xong.
+
+### 10c. Chạy D1b (SAU khi deploy)
+
+```bash
+git fetch origin main && git checkout --detach origin/main
+```
+
+```bash
+read -rs -p "PROD DIRECT_URL: " DIRECT_URL && export DIRECT_URL && echo
+```
+
+```bash
+read -rs -p "PROD DATABASE_URL: " DATABASE_URL && export DATABASE_URL && echo
+```
+
+Lúc này chỉ còn D1b chưa chạy, nên dùng `migrate deploy` được:
+
+```bash
+npx prisma migrate status --schema lingora-admin/prisma/product/schema.prisma
+```
+
+```bash
+npx prisma migrate deploy --schema lingora-admin/prisma/product/schema.prisma
+```
+
+```bash
+unset DIRECT_URL DATABASE_URL && git checkout main
+```
+
+**Kiểm tra:** `migrate status` cuối cùng báo `Database schema is up to date!`. Trên `/learn/<contextId>/sections` hiện nút "Kiểm tra để nhảy tới ..." ở Level kế tiếp (khi Level đó có bài publish và Level hiện tại có từ 8 câu trở lên). Làm đề, nộp: Level đổi, +20 XP.
+
+Trước 10a, nút vượt cấp tự ẩn (lỗi truy vấn bị bỏ qua), nên deploy sớm không gây lỗi trang. Level đã qua trước D1b không được cấp huy hiệu bù.
 
 ---
 
