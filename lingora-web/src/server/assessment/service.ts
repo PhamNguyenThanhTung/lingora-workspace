@@ -214,7 +214,7 @@ async function applyPlacement(tx: Db, contextId: string, target: NonNullable<Awa
     where: { id: contextId },
     data: {
       startSource: 'PLACEMENT', selectedStartLevelId: target.levelId, workingLevelId: target.levelId,
-      selfReport: PrismaNs.JsonNull, startResultId: resultId, rowVersion: { increment: 1 }, updatedAt: now,
+      selfReport: PrismaNs.DbNull, startResultId: resultId, rowVersion: { increment: 1 }, updatedAt: now,
     },
   });
   if (!target.plan) return;
