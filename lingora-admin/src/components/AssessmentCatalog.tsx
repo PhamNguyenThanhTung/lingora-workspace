@@ -3,6 +3,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AssessmentBlueprintDto, AssessmentVersionDto, EligibleAssessmentItemDto } from '@/server/assessments/types';
 import type { ExerciseType } from '@/server/lessons/content';
+import { availableVersionActions, type VersionAction } from '@/server/assessments/version-transitions';
+
+const VERSION_ACTION_LABELS: Record<VersionAction, string> = {
+  APPROVE: 'Duyệt', REQUEST_CHANGES: 'Yêu cầu sửa', PUBLISH: 'Xuất bản', ARCHIVE: 'Gỡ xuất bản', WITHDRAW: 'Rút lại',
+};
 
 type CourseChoice = { id: string; frameworkId: string; names: Record<string, string>; language?: { code: string } };
 type LevelChoice = { id: string; code: string; position: number; label: Record<string, string> };
@@ -298,6 +303,33 @@ export function AssessmentCatalog() {
     } catch { setAssemblyError('Lỗi kết nối khi tải chi tiết phiên bản.'); }
   };
 
+  const transitionVersion = async (version: AssessmentVersionDto, action: VersionAction) => {
+    if (assembling) return;
+    setAssembling(true); setAssemblyError(null);
+    try {
+      const response = await fetch(`/api/assessment-versions/${version.id}/transition`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: window.location.origin },
+        body: JSON.stringify({ action, expectedRowVersion: version.rowVersion }),
+      });
+      const body = await resultBody(response);
+      if (!response.ok || !body?.data) {
+        setAssemblyError(body?.error?.message || 'Không thể cập nhật trạng thái phiên bản.');
+        if (response.status === 409) await loadVersionDetail(version.id);
+        return;
+      }
+      const updated = body.data as AssessmentVersionDto;
+      setSelectedVersion(updated);
+      if (selectedBlueprint) {
+        const listResponse = await fetch(`/api/assessment-blueprints/${selectedBlueprint.id}/versions`, { cache: 'no-store' }).catch(() => null);
+        const list = listResponse ? await resultBody(listResponse) : null;
+        if (Array.isArray(list?.data)) setVersions(list.data as AssessmentVersionDto[]);
+      }
+      setNotice(`Phiên bản #${updated.versionNo} → ${updated.status}.`);
+    } catch { setAssemblyError('Lỗi kết nối khi cập nhật phiên bản.'); }
+    finally { setAssembling(false); }
+  };
+
   const assembleVersion = async () => {
     if (!selectedBlueprint || selectedItemRevisionIds.length === 0 || assembling) return;
     setAssembling(true); setAssemblyError(null);
@@ -459,6 +491,10 @@ export function AssessmentCatalog() {
           {selectedVersion && <div id="selectedAssessmentVersion" style={{ border: '1px solid #cbd5e1', borderRadius: 6, padding: 14, marginTop: 12 }}>
             <h4>Phiên bản #{selectedVersion.versionNo} · {selectedVersion.status}</h4>
             <p>Hash: <code>{selectedVersion.assemblyInputHash}</code></p>
+            <p>Hiệu lực: {selectedVersion.isActive ? 'đang áp dụng cho học viên' : 'không áp dụng'}</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {availableVersionActions(selectedVersion.status).map((action) => <button key={action} type="button" className="btn btn-secondary" disabled={assembling} onClick={() => transitionVersion(selectedVersion, action)}>{VERSION_ACTION_LABELS[action]}</button>)}
+            </div>
             <p>Blueprint generation: {selectedVersion.blueprintGeneration}; snapshot generation: {String(selectedVersion.blueprintSnapshot.blueprint_generation)}; catalog generation: {String(selectedVersion.blueprintSnapshot.coverage_catalog_generation)}</p>
             <ol>{(selectedVersion.items || []).map((item) => <li key={item.id}>
               Vị trí {item.position}: item <code>{item.itemId}</code>, revision <code>{item.itemRevisionId}</code>, source r{item.sourceLessonRevision.revisionNo} — {(item.itemRevision.promptData as any)?.prompt || item.itemRevision.type}
