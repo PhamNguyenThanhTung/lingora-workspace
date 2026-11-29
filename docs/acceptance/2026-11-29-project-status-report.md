@@ -45,16 +45,15 @@ Không kiểm lại trong lần này: thiết bị thật, IME, trình đọc m�
 | #38 Mở rộng core EN/JA/ZH ~30 bài/level, 450+ từ | CI xanh | Merge, rồi seed vào DB dev |
 | #29 Báo cáo M4 (LOCAL_FAIL) | Chỉ tài liệu, đã cũ so với main | Quyết định: merge làm bằng chứng lịch sử hoặc đóng |
 
-## 4. Đã code, chờ merge (stack PR)
+## 4. Đã code, chờ merge
 
-Bốn PR xếp chồng, merge theo thứ tự (chờ CI xanh từng PR trước khi merge):
+Các PR xếp chồng nên "MERGED" trên #45-#47 chỉ là merge vào nhánh nền, chưa vào `main`. Chỉ cần merge **một** PR cuối:
 
-| PR | Nội dung |
+| PR | Trạng thái |
 |---|---|
-| #44 | Plan A: nút phát âm (`SpeakButton`) trong bài học, ôn tập, feedback |
-| #45 | Plan B: thẻ SRS ôn từ cũ chèn giữa bài học (thay warm-up) |
-| #46 | Plan C: Writing SRS chuyển sang `/write`, `WRITING_SRS_LEARNER_IDS='*'` bật cho mọi học viên |
-| #47 | Plan D: vượt cấp + huy hiệu `LEVEL_COMPLETED`. **Có migration D1a/D1b, xem runbook bước 10** |
+| #44 | Plan A (nút phát âm): đã vào `main` |
+| #45, #46, #47 | Plan B, C, D: đã merge vào nhánh nền của stack, chưa vào `main` |
+| #48 | `feat/u5-level-skip` → `main`: gộp B+C+D. **Đây là PR cần merge.** Có migration D1a/D1b, xem runbook bước 10 |
 
 ## 4b. Chưa làm
 
