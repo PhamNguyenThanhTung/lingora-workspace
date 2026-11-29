@@ -356,63 +356,71 @@ function seedWarmUpDueCards() {
   ];
 }
 
-test('Ôn nhanh UI: warm-up reviews at most 3 due cards, skips this lesson words, then starts the lesson', async () => {
+// U3: old SRS cards appear between lesson questions (never first, never adjacent), outside scoring.
+test('In-lesson review UI: old cards appear after lesson questions, skip this lesson words and never touch the attempt score', async () => {
   seedWarmUpDueCards();
   await withLearner(async (page) => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
     await page.locator('#startPracticeBtn').click();
 
-    await page.locator('#warmUpBox').waitFor({ state: 'visible' });
-    assert.match(await page.locator('#warmUpBox').textContent(), /không tính vào điểm bài học/);
-    assert.match(await page.locator('#warmUpCounter').textContent(), /Từ 1 \/ 3/);
-    // The lesson exercises stay hidden behind the warm-up.
-    assert.equal(await page.locator('#activeExerciseCard').count(), 0);
-    assert.equal(server.fixture.attempts.length, 0);
+    // The lesson starts straight away: no "Ôn nhanh" step in front, and Q1 is never a review card.
+    await page.locator('#activeExerciseCard').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#inLessonReviewCard').count(), 0);
+    assert.equal(await page.locator('#warmUpBox').count(), 0);
+    assert.equal(server.fixture.attempts.length, 1);
 
     const seen = [];
-    for (let i = 0; i < 3; i += 1) {
-      await page.locator('#warmUpRevealBtn').waitFor({ state: 'visible' });
-      seen.push((await page.locator('.srs-canonical-form').textContent()).trim());
-      await page.locator('#warmUpRevealBtn').click();
-      await page.locator('#warmUpAnswer').waitFor({ state: 'visible' });
-      await page.locator('#warmUpRememberedBtn').click();
+    async function reviewOne() {
+      await page.locator('#inLessonReviewCard').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('#activeExerciseCard').count(), 0, 'the lesson question waits behind the review card');
+      assert.match(await page.locator('#inLessonReviewCard').textContent(), /không tính vào điểm bài học/);
+      seen.push((await page.locator('#inLessonReviewCard .srs-canonical-form').textContent()).trim());
+      await page.locator('#inLessonReviewReveal').click();
+      await page.locator('#inLessonReviewAnswer').waitFor({ state: 'visible' });
+      await page.locator('#inLessonReviewRemembered').click();
     }
 
-    // After the third rating the warm-up is over and the lesson attempt starts by itself.
+    await page.locator('#activeExerciseCard input[value="opt-1"]').click();
+    await page.locator('#submitResponseBtn').click();
+    await reviewOne();
     await page.locator('#activeExerciseCard').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#warmUpBox').count(), 0);
+    await page.locator('#fillBlankInput').fill('meet');
+    await page.locator('#submitResponseBtn').click();
+    await reviewOne();
+    await page.locator('#activeExerciseCard').waitFor({ state: 'visible' });
 
-    assert.deepEqual(seen, ['Wordw1', 'Wordw2', 'Wordw3']);
+    // 3 lesson questions leave room for 2 cards (not before Q1, not adjacent).
+    assert.deepEqual(seen, ['Wordw1', 'Wordw2']);
     assert.ok(!seen.includes('Hello'), 'the word introduced by this lesson is excluded');
-    assert.equal(server.fixture.srsReviewOperations.length, 3);
-    // The warm-up is outside the lesson attempt: one attempt, no responses, no score impact.
-    assert.equal(server.fixture.attempts.length, 1);
-    assert.equal(server.fixture.responses.length, 0);
-    assert.ok(server.fixture.attempts[0].score == null, 'the attempt is not scored by the warm-up');
+    assert.equal(server.fixture.srsReviewOperations.length, 2);
+    assert.equal(server.fixture.responses.length, 2, 'review cards add no lesson responses');
+    assert.ok(server.fixture.attempts[0].score == null, 'the attempt is not scored by review cards');
     assert.ok(server.fixture.attempts[0].accuracy == null, 'the attempt accuracy is untouched');
     assert.equal(
       server.fixture.xpEvents.filter((event) => event.attemptId).length,
       0,
-      'warm-up XP never attaches to the lesson attempt',
+      'review XP never attaches to the lesson attempt',
     );
   });
 });
 
-test('Ôn nhanh UI: the warm-up is skippable without rating anything', async () => {
+test('In-lesson review UI: a review card can be skipped without rating, and the lesson continues', async () => {
   seedWarmUpDueCards();
   await withLearner(async (page) => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
     await page.locator('#startPracticeBtn').click();
-    await page.locator('#warmUpSkipBtn').waitFor({ state: 'visible' });
-    await page.locator('#warmUpSkipBtn').click();
+    await page.locator('#activeExerciseCard input[value="opt-1"]').click();
+    await page.locator('#submitResponseBtn').click();
+    await page.locator('#inLessonReviewSkip').waitFor({ state: 'visible' });
+    await page.locator('#inLessonReviewSkip').click();
 
     await page.locator('#activeExerciseCard').waitFor({ state: 'visible' });
-    assert.equal(server.fixture.attempts.length, 1);
+    assert.equal(await page.locator('#inLessonReviewCard').count(), 0);
     assert.equal(server.fixture.srsReviewOperations.length, 0, 'skipping rates nothing');
   });
 });
 
-test('Ôn nhanh UI: a failing SRS call never blocks or breaks the lesson', async () => {
+test('In-lesson review UI: a failing SRS call never blocks or breaks the lesson', async () => {
   seedWarmUpDueCards();
   await withLearner(async (page) => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
@@ -420,13 +428,16 @@ test('Ôn nhanh UI: a failing SRS call never blocks or breaks the lesson', async
       route.fulfill({ status: 503, json: { error: { code: 'DB_UNAVAILABLE', message: 'down' } } }));
     await page.locator('#startPracticeBtn').click();
     await page.locator('#activeExerciseCard').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#warmUpBox').count(), 0);
+    await page.locator('#activeExerciseCard input[value="opt-1"]').click();
+    await page.locator('#submitResponseBtn').click();
+    await page.locator('#fillBlankInput').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#inLessonReviewCard').count(), 0);
     assert.equal(await page.locator('#practiceActionAlert').count(), 0, 'no error is shown to the learner');
     assert.equal(server.fixture.attempts.length, 1);
   });
 });
 
-test('EXT-01: WarmUpStep displays Japanese reading and romanization after reveal', async () => {
+test('EXT-01: in-lesson review card displays Japanese reading and romanization after reveal', async () => {
   const prevLangCode = server.fixture.contexts[0].language.code;
   server.fixture.contexts[0].language.code = 'ja';
   server.fixture.srsReviewSessions = [];
@@ -455,16 +466,24 @@ test('EXT-01: WarmUpStep displays Japanese reading and romanization after reveal
     await withLearner(async (page) => {
       await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
       await page.locator('#startPracticeBtn').click();
-      await page.locator('#warmUpBox').waitFor({ state: 'visible' });
-      assert.equal((await page.locator('.srs-canonical-form').textContent()).trim(), '学生');
-      assert.equal(await page.locator('.srs-phonetic').count(), 0);
+      await page.locator('#activeExerciseCard input[value="opt-1"]').click();
+      await page.locator('#submitResponseBtn').click();
+      // One card: it lands after Q1 or Q2 (seeded by the attempt id), never before Q1.
+      await page.locator('#inLessonReviewCard').or(page.locator('#fillBlankInput')).first().waitFor({ state: 'visible' });
+      if (!(await page.locator('#inLessonReviewCard').isVisible())) {
+        await page.locator('#fillBlankInput').fill('meet');
+        await page.locator('#submitResponseBtn').click();
+      }
+      await page.locator('#inLessonReviewCard').waitFor({ state: 'visible' });
+      assert.equal((await page.locator('#inLessonReviewCard .srs-canonical-form').textContent()).trim(), '学生');
+      assert.equal(await page.locator('#inLessonReviewCard .srs-phonetic').count(), 0);
 
-      await page.locator('#warmUpRevealBtn').click();
-      await page.locator('#warmUpAnswer').waitFor({ state: 'visible' });
-      const phoneticText = await page.locator('#warmUpAnswer .srs-phonetic').textContent();
+      await page.locator('#inLessonReviewReveal').click();
+      await page.locator('#inLessonReviewAnswer').waitFor({ state: 'visible' });
+      const phoneticText = await page.locator('#inLessonReviewAnswer .srs-phonetic').textContent();
       assert.match(phoneticText, /がくせい/);
       assert.match(phoneticText, /\(gakusei\)/);
-      assert.equal(await page.locator('#warmUpAnswer .srs-phonetic').getAttribute('lang'), 'ja');
+      assert.equal(await page.locator('#inLessonReviewAnswer .srs-phonetic').getAttribute('lang'), 'ja');
     });
   } finally {
     server.fixture.contexts[0].language.code = prevLangCode;

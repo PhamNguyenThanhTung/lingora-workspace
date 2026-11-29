@@ -46,7 +46,7 @@ export const DAILY_QUESTS = {
   },
   REVIEW_10: {
     id: 'REVIEW_10' as const,
-    title: 'Ôn tập 10 từ vựng',
+    title: 'Nhớ lại 10 từ cũ trong bài học',
     target: 10,
     xpReward: 10,
   },
