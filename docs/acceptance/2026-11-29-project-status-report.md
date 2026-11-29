@@ -45,13 +45,22 @@ Không kiểm lại trong lần này: thiết bị thật, IME, trình đọc m�
 | #38 Mở rộng core EN/JA/ZH ~30 bài/level, 450+ từ | CI xanh | Merge, rồi seed vào DB dev |
 | #29 Báo cáo M4 (LOCAL_FAIL) | Chỉ tài liệu, đã cũ so với main | Quyết định: merge làm bằng chứng lịch sử hoặc đóng |
 
-## 4. Chưa bắt đầu
+## 4. Đã code, chờ merge (stack PR)
 
-- U3: chèn thẻ SRS vào giữa bài rồi gỡ `/review` (sau #33 và #30).
-- U4: chuyển `WritingSrsAttempt` từ `/review` sang `/write` (sau EXT-03 đã xong, sau U3).
-- Giai đoạn 2 học viên: vượt cấp (bảng `level_skip_attempts`, huy hiệu `LEVEL_COMPLETED`).
-- Giai đoạn 3: rương thưởng, avatar, cài đặt hồ sơ.
-- Assessment learner runtime (placement test, level-up bằng bài kiểm tra).
+Bốn PR xếp chồng, merge theo thứ tự (chờ CI xanh từng PR trước khi merge):
+
+| PR | Nội dung |
+|---|---|
+| #44 | Plan A: nút phát âm (`SpeakButton`) trong bài học, ôn tập, feedback |
+| #45 | Plan B: thẻ SRS ôn từ cũ chèn giữa bài học (thay warm-up) |
+| #46 | Plan C: Writing SRS chuyển sang `/write`, `WRITING_SRS_LEARNER_IDS='*'` bật cho mọi học viên |
+| #47 | Plan D: vượt cấp + huy hiệu `LEVEL_COMPLETED`. **Có migration D1a/D1b, xem runbook bước 10** |
+
+## 4b. Chưa làm
+
+- B6: gỡ trang `/review` (còn nhiều test e2e Postgres dùng `/review`, cần chạy được DB mới sửa an toàn). Hiện `/review` không còn link dẫn tới và chỉ tạo phiên MEANING.
+- Giai đoạn 3 (plan E): rương thưởng, avatar, cài đặt hồ sơ.
+- Plan F, assessment learner runtime: **bị chặn**, xem mục 6.
 
 ## 5. Việc của chủ dự án
 
@@ -62,7 +71,10 @@ Không kiểm lại trong lần này: thiết bị thật, IME, trình đọc m�
 5. Cung cấp benchmark Save/Submit (H7 chưa đo).
 6. Duyệt dọn worktree (DOC-03): các worktree của nhánh đã merge.
 
-## 6. Chưa kiểm chứng
+## 6. Chưa kiểm chứng và vướng mắc
+
+- Plan F bị chặn bởi hai điều ở schema hiện tại: (1) `AssessmentBlueprint.config` của Admin chỉ lưu `{shuffleItems, shuffleOptions}`, **không có bảng band → Level**, nên không thể suy ra Level đề xuất từ điểm; (2) `app_private.assessment_responses` có trigger chặn UPDATE, nên không lưu nháp rồi sửa được. Cần quyết định thiết kế (thêm band vào blueprint ở Admin, cách lưu đáp án) trước khi code.
+- Integration/e2e Postgres của plan B, C, D chưa chạy được (không có DB trong môi trường làm việc). Migration D1a/D1b chưa áp lên DB nào.
 
 - Public production sau các PR #34–#37: chưa nghiệm thu public (`PUBLIC_NOT_VERIFIED`).
 - Thiết bị thật, IME, trình đọc màn hình: chưa chạy.

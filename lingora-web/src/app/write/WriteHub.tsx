@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WritingPracticeModal } from '../learn/[contextId]/[lessonId]/WritingPracticeModal.tsx';
+import { WritingDueSection } from './WritingDueSection.tsx';
 import type { FreePracticeCharacterDto } from '../../server/writing/free-practice-service.ts';
 
 const SCRIPT_LABELS: Record<string, string> = {
@@ -20,7 +21,7 @@ function bandColor(score: number | null): string {
   return '#c62828';
 }
 
-export function WriteHub({ contextId, characters }: { contextId: string; characters: FreePracticeCharacterDto[] }) {
+export function WriteHub({ contextId, characters, writingDueCount = 0 }: { contextId: string; characters: FreePracticeCharacterDto[]; writingDueCount?: number }) {
   const router = useRouter();
   const scripts = useMemo(() => Array.from(new Set(characters.map((c) => c.scriptType))), [characters]);
   const [script, setScript] = useState<string>(scripts[0] ?? '');
@@ -35,6 +36,8 @@ export function WriteHub({ contextId, characters }: { contextId: string; charact
       <p style={{ marginBottom: 14 }}>
         Chọn một chữ để xem thứ tự nét, tô theo nét mờ rồi tự viết lại. Đã luyện {practised}/{characters.length} chữ.
       </p>
+
+      {writingDueCount > 0 && <WritingDueSection contextId={contextId} dueCount={writingDueCount} />}
 
       <div role="tablist" aria-label="Loại chữ" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
         {scripts.map((s) => (

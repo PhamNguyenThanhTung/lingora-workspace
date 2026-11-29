@@ -26,6 +26,9 @@ export const createSessionSchema = z
     // Lesson ids come from seeded content and are not always version-4 UUIDs, so this uses
     // the same permissive UUID shape the lesson APIs accept.
     excludeLessonId: z.string().regex(UUID_REGEX, 'Mã bài học phải là UUID hợp lệ.').optional(),
+    // Restrict the queue to some skills. Omitted = both (legacy behaviour). In-lesson review asks for
+    // MEANING only; the /write hub asks for WRITING only.
+    skills: z.array(z.enum(['MEANING', 'WRITING'])).min(1).max(2).optional(),
   })
   .strict();
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
@@ -185,11 +188,52 @@ const frontCardSelect = {
   vocabulary: { select: { canonicalForm: true, meaningLabels: true } },
 } as const;
 
-function isWritingSrsEnabled(learnerId: string): boolean {
+/** `WRITING_SRS_LEARNER_IDS` is a comma separated allow-list of learner UUIDs, or `*` for every learner. */
+export function isWritingSrsEnabled(learnerId: string): boolean {
   if (process.env.WRITING_SRS_ENABLED !== 'true') return false;
-  return (process.env.WRITING_SRS_LEARNER_IDS ?? '')
-    .split(',')
-    .some(id => id.trim().toLowerCase() === learnerId.toLowerCase());
+  const ids = process.env.WRITING_SRS_LEARNER_IDS ?? '';
+  if (ids.trim() === '*') return true;
+  return ids.split(',').some(id => id.trim().toLowerCase() === learnerId.toLowerCase());
+}
+
+/**
+ * How many writing cards the learner could review right now in this learning context (0 when the
+ * feature is off). Cards that were never enrolled count as due, because enrolling makes them due
+ * immediately when the session is created. Read-only: does not create a session.
+ */
+export async function countDueWritingCards(
+  verifiedUserId: string,
+  contextId: string,
+  prismaOverride?: Db
+): Promise<number> {
+  if (!isWritingSrsEnabled(verifiedUserId)) return 0;
+  const db = (prismaOverride ?? getLearnerPrisma()) as PrismaClient;
+  const context = await db.learningContext.findFirst({
+    where: { id: contextId, learnerId: verifiedUserId },
+    select: { languageId: true },
+  });
+  if (!context) return 0;
+  const cards = await db.srsCard.findMany({
+    where: { learnerId: verifiedUserId, vocabulary: { languageId: context.languageId } },
+    select: {
+      id: true,
+      vocabularyId: true,
+      sourceLessonVocabularyId: true,
+      vocabulary: { select: { canonicalForm: true, languageId: true, meaningLabels: true } },
+    },
+  });
+  const eligible = [...(await resolveWritingCharactersForCards(db, cards)).keys()];
+  if (eligible.length === 0) return 0;
+  const dbNow = await getDbTime(db);
+  const states = await db.srsMemoryState.findMany({
+    where: { cardId: { in: eligible }, skill: 'WRITING' },
+    select: { cardId: true, dueAt: true },
+  });
+  const known = new Map(states.map(state => [state.cardId, state.dueAt]));
+  return eligible.filter(id => {
+    const due = known.get(id);
+    return !due || due.getTime() <= dbNow.getTime();
+  }).length;
 }
 
 function normalizeQueueEntry(entry: SessionQueueEntry): { cardId: string; skill: 'MEANING' } | WritingQueueEntry {
@@ -490,12 +534,15 @@ export async function createReviewSession(
     }
   }
 
+  const wantMeaning = !input.skills || input.skills.includes('MEANING');
+  const wantWriting = !input.skills || input.skills.includes('WRITING');
+
   // 3. Query DB clock
   const dbNow = await getDbTime(db);
 
   // 4. Query due cards and lazily initialize WRITING only for opted-in learners.
   // 4. S6-10.2b: Initialize WRITING state independently of SrsCard.dueAt and limit for opted-in learners
-  if (isWritingSrsEnabled(verifiedUserId)) {
+  if (wantWriting && isWritingSrsEnabled(verifiedUserId)) {
     const allEnrolledCards = await db.srsCard.findMany({
       where: {
         learnerId: verifiedUserId,
@@ -543,19 +590,21 @@ export async function createReviewSession(
   }
 
   // 5. Query due cards for MEANING and WRITING
-  const dueCards = await db.srsCard.findMany({
-    where: {
-      learnerId: verifiedUserId,
-      dueAt: { lte: dbNow },
-      ...(contextFilter ? contextFilter : {}),
-    },
-    orderBy: [
-      { dueAt: 'asc' },
-      { id: 'asc' },
-    ],
-    take: input.limit,
-    select: frontCardSelect,
-  });
+  const dueCards = wantMeaning
+    ? await db.srsCard.findMany({
+        where: {
+          learnerId: verifiedUserId,
+          dueAt: { lte: dbNow },
+          ...(contextFilter ? contextFilter : {}),
+        },
+        orderBy: [
+          { dueAt: 'asc' },
+          { id: 'asc' },
+        ],
+        take: input.limit,
+        select: frontCardSelect,
+      })
+    : [];
   const candidates: Array<{
     dueAt: Date;
     cardId: string;
@@ -570,7 +619,7 @@ export async function createReviewSession(
     item: toFrontPromptCardDto(card),
   }));
 
-  if (isWritingSrsEnabled(verifiedUserId)) {
+  if (wantWriting && isWritingSrsEnabled(verifiedUserId)) {
     const writingStates = await db.srsMemoryState.findMany({
       where: {
         skill: 'WRITING',
