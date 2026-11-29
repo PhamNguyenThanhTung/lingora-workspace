@@ -349,7 +349,7 @@ async function tryAwardAchievement(
       ${sourceId}::uuid,
       ${awardedAt},
       ${awardedAt}
-    ) ON CONFLICT (learner_id, achievement_code) DO NOTHING
+    ) ON CONFLICT DO NOTHING
     RETURNING achievement_code
   `;
   if (rows.length > 0) {
@@ -363,6 +363,16 @@ async function tryAwardAchievement(
     };
   }
   return null;
+}
+
+/** Once per level ("finished level X"): source_id is the level id. Used by lesson completion and level-skip. */
+export async function tryAwardLevelCompleted(
+  tx: Db,
+  learnerId: string,
+  levelId: string,
+  awardedAt: Date
+): Promise<AchievementDto | null> {
+  return tryAwardAchievement(tx, learnerId, 'LEVEL_COMPLETED', levelId, awardedAt);
 }
 
 export interface FinalizeGamificationResult {

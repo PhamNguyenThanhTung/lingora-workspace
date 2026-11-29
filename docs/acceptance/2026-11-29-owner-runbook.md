@@ -210,7 +210,7 @@ cd lingora-web && printf 'false' | npx vercel env add WRITING_SRS_ENABLED produc
 
 **Kiểm tra:** học viên trong danh sách học viên thử thấy thẻ viết khi ôn. Học viên khác không thấy.
 
-Cờ chỉ bật cho những UUID có trong `WRITING_SRS_LEARNER_IDS` (`isWritingSrsEnabled`, `lingora-web/src/server/srs/session-service.ts:186`). Để trống danh sách thì **không ai** thấy thẻ viết, kể cả khi `WRITING_SRS_ENABLED=true`. Code hiện chưa có chế độ bật cho tất cả học viên. Muốn có thì cần một PR nhỏ, xem plan §U4.
+Cờ chỉ bật cho những UUID có trong `WRITING_SRS_LEARNER_IDS` (`isWritingSrsEnabled`, `lingora-web/src/server/srs/session-service.ts:186`). Để trống danh sách thì **không ai** thấy thẻ viết, kể cả khi `WRITING_SRS_ENABLED=true`. Sau PR plan C, đặt `WRITING_SRS_LEARNER_IDS` là `*` để bật cho **tất cả** học viên (vẫn cần `WRITING_SRS_ENABLED=true`). Thẻ viết hiện nằm ở trang `/write`, không còn trong `/review`.
 
 ---
 
@@ -223,6 +223,19 @@ Cờ chỉ bật cho những UUID có trong `WRITING_SRS_LEARNER_IDS` (`isWritin
 3. Bấm "Lưu bản nháp" 5 lần, ghi lại thời gian của request.
 4. Làm tương tự với "Nộp kiểm duyệt" trên một bài nháp khác.
 5. Ghi trung vị và giá trị lớn nhất vào `docs/acceptance/2026-11-journey-round2-production.md`, dòng H7.
+
+---
+
+## Bước 10. Vượt cấp (plan D): migration D1a, merge, rồi D1b
+
+Thứ tự bắt buộc (D1b làm hỏng code cũ nếu chạy sớm):
+
+1. Chạy **D1a** `20261130010000_level_skip_attempts` trên production (additive, `lock_timeout 5s`). Dùng cùng cách như bước 3, với nhánh `feat/u5-level-skip`.
+2. Merge các PR #44, #45, #46, #47 theo thứ tự, chờ deploy.
+3. Chạy **D1b** `20261201010000_level_completed_per_level` (đổi unique index huy hiệu thành partial).
+4. Kiểm tra: `/learn/<contextId>/sections` hiện nút "Kiểm tra để nhảy tới ..." ở Level kế tiếp (khi Level đó có bài publish và Level hiện tại có từ 8 câu trở lên); làm đề, nộp, Level đổi, +20 XP.
+
+Trước bước 1, nút vượt cấp tự ẩn (lỗi truy vấn bị bỏ qua), nên deploy sớm không gây lỗi trang. Level đã qua trước D1b không được cấp huy hiệu bù.
 
 ---
 

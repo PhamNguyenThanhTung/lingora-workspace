@@ -6,6 +6,7 @@ import { CatalogueView } from '../../../src/app/learn/[contextId]/CatalogueView'
 import { LessonPlayerView } from '../../../src/app/learn/[contextId]/[lessonId]/LessonPlayerView';
 import { WritingPracticeModal } from '../../../src/app/learn/[contextId]/[lessonId]/WritingPracticeModal';
 import { WritingDueSection } from '../../../src/app/write/WritingDueSection';
+import { LevelSkipView } from '../../../src/app/learn/[contextId]/level-skip/LevelSkipView';
 import { ReviewView } from '../../../src/app/review/ReviewView';
 import { ProfileView } from '../../../src/app/profile/ProfileView';
 import { QuestsView } from '../../../src/app/quests/QuestsView';
@@ -228,6 +229,14 @@ function HarnessRoot() {
   switch (state) {
     case 'login':
       return <LoginForm />;
+    case 'level-skip':
+      return (
+        <LevelSkipView
+          contextId="11111111-1111-4111-8111-111111111112"
+          languageCode="ja"
+          eligibility={{ canSkip: true, reason: 'OK', fromLevel: { id: 'l1', code: 'N5' }, toLevel: { id: 'l2', code: 'N4' }, attemptsLeftToday: 3, openAttemptId: null, passPercent: 80, itemCount: 2 }}
+        />
+      );
     case 'writing-due':
       return <WritingDueSection contextId="11111111-1111-4111-8111-111111111112" dueCount={2} contentLang="ja" />;
     case 'review':
