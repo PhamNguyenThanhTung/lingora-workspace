@@ -23,7 +23,10 @@ export async function loadNextLesson(
 ) {
   const { courseId, frameworkId, workingLevel, completedLessonIds, contextId } = params;
   const units = await loadLessonHierarchy(db, courseId, frameworkId, workingLevel.position, completedLessonIds);
-  const lesson = units.flatMap(unit => unit.lessons).find(row => !row.isLocked && !completedLessonIds.has(row.id));
+  const isOpen = (row: { id: string; isLocked: boolean }) => !row.isLocked && !completedLessonIds.has(row.id);
+  // After a level-skip, lower-level lessons stay open; prefer the working level's first open lesson.
+  const lesson = units.filter(unit => unit.levelId === workingLevel.id).flatMap(unit => unit.lessons).find(isOpen)
+    ?? units.flatMap(unit => unit.lessons).find(isOpen);
   return {
     hasCurriculum: units.length > 0,
     nextLesson: lesson?.activeRevision
