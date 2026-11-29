@@ -23,6 +23,8 @@ export function getProductPrisma(databaseUrl) {
       datasources: {
         db: { url },
       },
+      // Prod DB round-trips are slow (~1s); the 5s default expires interactive transactions such as lesson assignment.
+      transactionOptions: { maxWait: 10000, timeout: 30000 },
       log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
     });
   }
