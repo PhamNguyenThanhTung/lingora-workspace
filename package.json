@@ -42,6 +42,7 @@
     "test:integration:demo": "node scripts/local-test-db.mjs bash -c \"node --experimental-strip-types --experimental-test-module-mocks --import ./lingora-web/tests/feature/harness/server-only.mjs --test tests/feature/demo-safety.test.mjs && node --experimental-strip-types --experimental-test-module-mocks --import ./lingora-web/tests/feature/harness/server-only.mjs tests/feature/demo-course-verification.test.mjs && node --experimental-strip-types scripts/seed-demo-course.mjs\"",
     "test:integration:studio": "node scripts/local-test-db.mjs node --experimental-strip-types --experimental-test-module-mocks --import ./lingora-web/tests/feature/harness/server-only.mjs lingora-admin/tests/feature/studio-postgres.test.mjs",
     "test:e2e:learning": "node scripts/local-test-db.mjs npm run test:e2e:learning -w lingora-web",
+    "test:integration:assessment": "node scripts/local-test-db.mjs npm run test:integration:assessment -w lingora-web",
     "test:integration:gamification": "node scripts/local-test-db.mjs npm run test:integration:gamification -w lingora-web",
     "test:e2e:gamification": "node scripts/local-test-db.mjs npm run test:e2e:gamification -w lingora-web",
     "test:e2e:onboarding": "node scripts/local-test-db.mjs npm run test:e2e:onboarding -w lingora-web",

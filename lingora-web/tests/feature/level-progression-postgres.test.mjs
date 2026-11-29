@@ -49,7 +49,7 @@ test('last required published lesson advances one level atomically and receipt r
  const path=await buildLearningPath(db,f.ctxA,f.learnerA);
  assert.equal(path.currentLevel.code,'N4');assert.equal(path.sections.find(s=>s.levelId===f.level).progress.requiredDone,1);
  assert.notEqual(path.path.find(node=>node.lessonId===nextLesson).state,'LOCKED');
- assert.equal(await db.learnerAchievement.count({where:{learnerId:f.learnerA,achievementCode:'LEVEL_COMPLETED'}}),0);
+ assert.equal(await db.learnerAchievement.count({where:{learnerId:f.learnerA,achievementCode:'LEVEL_COMPLETED'}}),1,'finishing the level awards LEVEL_COMPLETED exactly once, even after the receipt replay');
 });
 test('next level without published content means no progression and preserves rowVersion',async()=>{
  const f=await createPracticeFixture(db);setLearnerPrismaForTest(db);

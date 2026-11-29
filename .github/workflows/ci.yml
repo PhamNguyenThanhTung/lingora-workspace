@@ -44,3 +44,50 @@ jobs:
 
       - name: Component tests
         run: npm run test:components
+
+  postgres:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: |
+          npm run db:product:generate
+          node lingora-web/scripts/prepare-prisma-runtime.mjs
+
+      # Each script boots a throwaway embedded PostgreSQL, applies every migration and runs the suite.
+      - name: Assessment
+        run: npm run test:integration:assessment
+
+      - name: Practice and level progression
+        run: npm run test:integration:practice
+
+      - name: Lessons
+        run: npm run test:integration:lessons
+
+      - name: Onboarding and contexts
+        run: npm run test:integration:onboarding
+
+      - name: SRS
+        run: npm run test:integration:srs
+
+      - name: Writing
+        run: npm run test:integration:writing
+
+      - name: Gamification
+        run: npm run test:integration:gamification
+
+      - name: Japanese and Chinese curricula
+        run: |
+          npm run test:integration:japanese
+          npm run test:integration:chinese
