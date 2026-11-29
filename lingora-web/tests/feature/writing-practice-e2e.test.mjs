@@ -144,6 +144,16 @@ before(async () => {
       timezone: 'Asia/Ho_Chi_Minh',
     },
   });
+  // Writing SRS lives in /write, which needs a learning context in the Chinese course.
+  await completeOnboarding(srsLearnerId, {
+    contextId: randomUUID(),
+    languageId: chineseFixture.language.id,
+    purpose: 'TRAVEL',
+    dailyGoalMinutes: 15,
+    entryChoice: { startSource: 'DEFAULT' },
+    expectedCourseId: chineseFixture.course.id,
+    expectedStartLevelId: chineseFixture.level.id,
+  }, database);
   authUsers.set(srsAccessToken, {
     id: srsLearnerId,
     email: `writing-srs-${srsLearnerId}@lingora.test`,
@@ -298,8 +308,7 @@ test('production Japanese learner flow keeps writing separate from lesson comple
 
   try {
     await page.goto(`${serverOrigin}/home`);
-    await page.locator(`#enterContextBtn-${japaneseContextId}`).click();
-    await page.waitForURL(`${serverOrigin}/learn/${japaneseContextId}`);
+    await page.goto(`${serverOrigin}/learn/${japaneseContextId}`);
     await page.locator(`#lessonLink-${firstLesson.id}`).waitFor({ state: 'visible' });
     await page.locator(`#lockedBtn-${nextLesson.id}`).waitFor({ state: 'visible' });
 
@@ -463,7 +472,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
 
   try {
     await page.goto(`${serverOrigin}/home`);
-    await page.locator(`#enterContextBtn-${chineseContextId}`).click();
+    await page.goto(`${serverOrigin}/learn/${chineseContextId}`);
     await page.waitForURL(`${serverOrigin}/learn/${chineseContextId}`);
     await page.locator(`#lessonLink-${pinyinLesson.id}`).waitFor({ state: 'visible' });
     await page.locator(`#lockedBtn-${firstHanziLesson.id}`).waitFor({ state: 'visible' });
@@ -646,12 +655,12 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
   }
 
   try {
-    await page.goto(`${serverOrigin}/review`);
-    await page.locator('#startReviewBtn').waitFor({ state: 'visible' });
+    await page.goto(`${serverOrigin}/write`);
+    await page.locator('#writingDueStart').waitFor({ state: 'visible' });
     const startResponsePromise = page.waitForResponse(response =>
       response.url().endsWith('/api/srs/sessions') && response.request().method() === 'POST',
     );
-    await page.locator('#startReviewBtn').click();
+    await page.locator('#writingDueStart').click();
     const startResponse = await startResponsePromise;
     const startBody = await startResponse.json();
     const startPrompt = JSON.stringify(startBody.data.currentItem);
@@ -659,12 +668,11 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     assert.equal(startPrompt.includes('人'), false, 'API prompt must not contain the first glyph');
     assert.equal(startPrompt.includes('口'), false, 'API prompt must not contain the second glyph');
 
-    await page.locator('#srsReviewCard').waitFor({ state: 'visible' });
+    await page.locator('#writingDueSection').waitFor({ state: 'visible' });
 
     // Assert pre-reveal prompt response secrecy
-    const canonicalDiv = page.locator('.srs-canonical-form');
-    await canonicalDiv.waitFor({ state: 'visible' });
-    const promptText = (await canonicalDiv.innerText()).trim();
+    await page.locator('#srs-writing-canvas').waitFor({ state: 'visible' });
+    const promptText = (await page.locator('#writingDueSection').innerText()).trim();
     assert.ok(promptText.includes('dân số') || promptText.includes('population'), `Prompt text must show meaning: ${promptText}`);
     assert.equal(promptText.includes('人口'), false, 'Prompt text must NOT echo 人口');
     assert.equal(promptText.includes('人'), false, 'Prompt text must NOT echo 人');
@@ -710,8 +718,8 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     // Submit attempt 1
     await page.locator('#srs-writing-submit').click();
 
-    // Lost response causes browser to show retry button
-    await page.locator('#retryReviewBtn').waitFor({ state: 'visible' });
+    // Lost response surfaces an error alert; submitting again replays the same operation key
+    await page.locator('#writingDueSection [role="alert"]').waitFor({ state: 'visible' });
     assert.equal(serverResponseStatusCode, 200, 'Server must have processed and returned 200 before response was lost');
     assert.equal(firstAttemptPayload.characterNumber, 1);
     const nextPrompt = JSON.stringify(firstAttemptBody.data.currentItem);
@@ -729,13 +737,15 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     assert.equal(queueEntryBeforeRetry.attempts.length, 1);
     const firstReceiptEvidenceId = queueEntryBeforeRetry.attempts[0].evidenceId;
 
-    // Click retry: browser replays exact same payload
-    await page.locator('#retryReviewBtn').click();
+    // Submit again: browser replays exact same payload (same operationKey)
+    await page.locator('#srs-writing-submit:not([disabled])').waitFor({ state: 'visible' });
+    await page.locator('#srs-writing-submit').click();
 
     // After successful replay, session advances to character 2
-    await page.locator('#retryReviewBtn').waitFor({ state: 'hidden' });
+    await page.locator('#writingDueSection [role="alert"]').waitFor({ state: 'hidden' });
     await page.locator('text=Ký tự 2/').waitFor({ state: 'visible' });
     await page.locator('#srs-writing-canvas').waitFor({ state: 'visible' });
+    await page.locator('#srs-writing-submit', { hasText: 'Gửi bài viết' }).waitFor({ state: 'visible' });
 
     // Verify retry added NO duplicate receipt in DB!
     const sessionAfterRetry = await database.srsReviewSession.findUniqueOrThrow({ where: { id: sessionInDb.id } });
@@ -744,6 +754,7 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     assert.equal(queueEntryAfterRetry.attempts[0].evidenceId, firstReceiptEvidenceId, 'Receipt evidence ID must be identical');
 
     // Draw for character 2 (口)
+    await page.locator('#srs-writing-canvas').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box2 = await page.locator('#srs-writing-canvas').boundingBox();
     assert.ok(box2);
     await page.mouse.move(box2.x + box2.width * 0.2, box2.y + box2.height * 0.2);
@@ -768,8 +779,8 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     );
 
     // Both characters graded -> revealed feedback
-    await page.locator('#srsAnswerSection').waitFor({ state: 'visible' });
-    const answerText = await page.locator('#srsAnswerSection').innerText();
+    await page.locator('#writingDueResult').waitFor({ state: 'visible' });
+    const answerText = await page.locator('#writingDueResult').innerText();
     assert.ok(answerText.includes('人'), 'Revealed view must show 人');
     assert.ok(answerText.includes('口'), 'Revealed view must show 口');
     assert.ok(answerText.includes('Điểm'), 'Revealed view must show scores');
@@ -780,10 +791,10 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     assert.equal(entryAfterSecondAttempt.attempts[1].characterNumber, 2);
 
     // Four explicit rating buttons must be visible
-    await page.locator('#rateWritingAGAINBtn').waitFor({ state: 'visible' });
-    await page.locator('#rateWritingHARDBtn').waitFor({ state: 'visible' });
-    await page.locator('#rateWritingGOODBtn').waitFor({ state: 'visible' });
-    await page.locator('#rateWritingEASYBtn').waitFor({ state: 'visible' });
+    await page.locator('#writingDueRateAGAIN').waitFor({ state: 'visible' });
+    await page.locator('#writingDueRateHARD').waitFor({ state: 'visible' });
+    await page.locator('#writingDueRateGOOD').waitFor({ state: 'visible' });
+    await page.locator('#writingDueRateEASY').waitFor({ state: 'visible' });
     if (screenshotDir) {
       await page.screenshot({
         path: path.join(screenshotDir, 'ext03-writing-srs-revealed-desktop.png'),
@@ -792,10 +803,10 @@ test('production review flow: published Chinese 人口 writing SRS, attempt secr
     }
 
     // Click GOOD rating
-    await page.locator('#rateWritingGOODBtn').click();
+    await page.locator('#writingDueRateGOOD').click();
 
     // Session completes
-    await page.locator('#srsDoneBox').waitFor({ state: 'visible' });
+    await page.locator('#writingDueDone').waitFor({ state: 'visible' });
 
     // Verify database state:
     // 1. One srsReviewOperation recorded
@@ -900,11 +911,9 @@ test('EXT-03 E2E: non-allowlisted learner receives 404 on direct writing-attempt
   mobilePage.setDefaultTimeout(20000);
 
   try {
-    await mobilePage.goto(`${serverOrigin}/review`);
-    await mobilePage.locator('#startReviewBtn').waitFor({ state: 'visible' });
-    await mobilePage.locator('#startReviewBtn').click();
-
-    await mobilePage.locator('#srsReviewCard').waitFor({ state: 'visible' });
+    await mobilePage.goto(`${serverOrigin}/write`);
+    await mobilePage.locator('#writingDueStart').waitFor({ state: 'visible' });
+    await mobilePage.locator('#writingDueStart').click();
     await mobilePage.locator('#srs-writing-canvas').waitFor({ state: 'visible' });
 
     const promptOverflow = await mobilePage.evaluate(() => ({
@@ -924,6 +933,7 @@ test('EXT-03 E2E: non-allowlisted learner receives 404 on direct writing-attempt
 
     // Draw character 1 (人) and character 2 (口)
     for (let step = 1; step <= 2; step++) {
+      await mobilePage.locator('#srs-writing-canvas').evaluate((el) => el.scrollIntoView({ block: 'center' }));
       const box = await mobilePage.locator('#srs-writing-canvas').boundingBox();
       assert.ok(box);
       await mobilePage.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
@@ -934,11 +944,12 @@ test('EXT-03 E2E: non-allowlisted learner receives 404 on direct writing-attempt
       await mobilePage.locator('#srs-writing-submit').click();
       if (step === 1) {
         await mobilePage.locator('text=Ký tự 2/').waitFor({ state: 'visible' });
+        await mobilePage.locator('#srs-writing-submit', { hasText: 'Gửi bài viết' }).waitFor({ state: 'visible' });
       }
     }
 
-    await mobilePage.locator('#srsAnswerSection').waitFor({ state: 'visible' });
-    await mobilePage.locator('#rateWritingEASYBtn').waitFor({ state: 'visible' });
+    await mobilePage.locator('#writingDueResult').waitFor({ state: 'visible' });
+    await mobilePage.locator('#writingDueRateEASY').waitFor({ state: 'visible' });
 
     const revealedOverflow = await mobilePage.evaluate(() => ({
       viewport: window.innerWidth,
@@ -955,8 +966,8 @@ test('EXT-03 E2E: non-allowlisted learner receives 404 on direct writing-attempt
       });
     }
 
-    await mobilePage.locator('#rateWritingEASYBtn').click();
-    await mobilePage.locator('#srsDoneBox').waitFor({ state: 'visible' });
+    await mobilePage.locator('#writingDueRateEASY').click();
+    await mobilePage.locator('#writingDueDone').waitFor({ state: 'visible' });
   } finally {
     await mobileContext.close();
   }

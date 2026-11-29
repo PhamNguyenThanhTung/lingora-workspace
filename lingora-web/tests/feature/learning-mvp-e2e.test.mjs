@@ -9,7 +9,7 @@
  * 4. Completed-only feedback with authored Vietnamese explanations (P3).
  * 5. Unlock progression: Lesson 2 becomes unlocked after Lesson 1 completion.
  * 6. Database assertions: completion status, response count, SRS card enrollment.
- * 7. Owned card aging in DB & Due-Card SRS review session via /review (P4/P5).
+ * 7. Owned card aging in DB & Due-Card SRS review session via the SRS review API (P4/P5).
  * 8. Review session completion, answer reveal, rating, and DB schedule progression.
  * 9. Desktop and mobile viewports with evidence screenshots.
  * 10. Multi-learner isolation and anonymous protected route rejection.
@@ -20,6 +20,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import pkg from 'pg';
@@ -80,6 +81,14 @@ async function waitForServer(url, timeoutMs = 30000) {
     await new Promise((r) => setTimeout(r, 300));
   }
   throw new Error(`Server at ${url} failed to respond within ${timeoutMs}ms`);
+}
+
+/** POSTs JSON from inside the page, so the session cookie and same-origin check apply (the /review page is gone; the API remains). */
+function srsApi(page, apiPath, body) {
+  return page.evaluate(async ([target, payload]) => {
+    const res = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    return { status: res.status, json: await res.json() };
+  }, [apiPath, body]);
 }
 
 function makeSessionCookie(userId, email, cookieName) {
@@ -925,51 +934,32 @@ async function run() {
     await page.goto(`http://127.0.0.1:${webPort}/home`);
     await page.waitForSelector('#learnerShell');
     assert.equal(await page.locator('#reviewNavBtn').count(), 0);
+    // /review is only a redirect now: drive the SRS review session through its API.
     await page.goto(`http://127.0.0.1:${webPort}/review`);
-    await page.waitForSelector('#startReviewBtn');
+    await page.waitForURL('**/home');
+    const started = await srsApi(page, '/api/learner/review/start', {});
+    assert.equal(started.status, 200, JSON.stringify(started.json));
+    assert.equal(started.json.data.done, false);
+    assert.ok(started.json.data.token && started.json.data.card?.canonicalForm, 'first due card is returned with a token');
+    assert.ok(!JSON.stringify(started.json).match(/dueAt|stage/), 'the prompt must not leak dueAt or stage');
+    console.log('✔ SRS API: first card prompt returned, dueAt/stage hidden');
 
-    // Start SRS review
-    await page.click('#startReviewBtn');
-    await page.waitForSelector('#srsReviewCard');
-    await page.screenshot({
-      path: path.join(evidenceDir, '06-srs-review-prompt-desktop.png'),
-      fullPage: true,
-    });
-    console.log('✔ Captured 06-srs-review-prompt-desktop.png: Card 1 prompt visible, dueAt/stage hidden');
-
-    // Card 1: Reveal & Rate REMEMBERED
-    await page.click('#revealAnswerBtn');
-    await page.waitForSelector('#srsAnswerSection');
-    await page.screenshot({
-      path: path.join(evidenceDir, '07-srs-review-revealed-desktop.png'),
-      fullPage: true,
-    });
-    console.log('✔ Captured 07-srs-review-revealed-desktop.png: Answer revealed with explanation');
-    await page.click('#rateRememberedBtn');
-
-    // Cards 2-6: Reveal & Rate REMEMBERED
-    for (let card = 2; card <= 6; card++) {
-      await page.waitForSelector('.srs-canonical-form', { timeout: 10000 });
-      await page.click('#revealAnswerBtn');
-      await page.waitForSelector('#srsAnswerSection', { timeout: 10000 });
-      await page.click('#rateRememberedBtn');
+    // Rate all 6 cards REMEMBERED
+    let current = started.json.data;
+    for (let card = 1; card <= 6; card++) {
+      assert.equal(current.done, false, `card ${card} must be due`);
+      const rated = await srsApi(page, '/api/learner/review/respond', { token: current.token, operationKey: randomUUID(), rating: 'REMEMBERED' });
+      assert.equal(rated.status, 200, JSON.stringify(rated.json));
+      assert.equal(rated.json.data.recordedRating, 'REMEMBERED');
+      current = rated.json.data;
     }
+    assert.equal(current.done, true, 'review session completes after 6 cards');
+    console.log('✔ SRS API: review session completed');
 
-    // Review session complete
-    await page.waitForSelector('#srsDoneBox', { timeout: 10000 });
-    await page.screenshot({
-      path: path.join(evidenceDir, '08-srs-review-done-desktop.png'),
-      fullPage: true,
-    });
-    console.log('✔ Captured 08-srs-review-done-desktop.png: Review session completed!');
-
-    // Reload /review to verify zero cards due persisted
-    await page.reload();
-    await page.waitForSelector('#startReviewBtn');
-    await page.click('#startReviewBtn');
-    await page.waitForSelector('#srsDoneBox', { timeout: 10000 });
-    const emptyDoneText = await page.innerText('#srsDoneBox');
-    assert.ok(emptyDoneText.includes('không có từ vựng nào đến hạn'), 'After review, no cards are due');
+    // Starting again proves zero cards are due
+    const again = await srsApi(page, '/api/learner/review/start', {});
+    assert.equal(again.status, 200);
+    assert.equal(again.json.data.done, true, 'After review, no cards are due');
 
     // Verify DB schedule progression
     const updatedCardsDbRes = await pgClient.query(`
@@ -1059,13 +1049,6 @@ async function run() {
       WHERE id = '${LEARNER1_ID}';
     `);
 
-    await mobilePage.goto(`http://127.0.0.1:${webPort}/review`);
-    await mobilePage.waitForSelector('#startReviewBtn');
-    await mobilePage.screenshot({
-      path: path.join(evidenceDir, '11-srs-review-mobile.png'),
-      fullPage: true,
-    });
-    console.log('✔ Captured 11-srs-review-mobile.png (390px mobile review)');
     await mobileContext.close();
 
     // Step 5.9: Two-Learner Isolation
@@ -1090,13 +1073,12 @@ async function run() {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    // Learner 2 visits /review: 0 due cards
-    await page2.goto(`http://127.0.0.1:${webPort}/review`);
-    await page2.waitForSelector('#startReviewBtn');
-    await page2.click('#startReviewBtn');
-    await page2.waitForSelector('#srsDoneBox', { timeout: 10000 });
-    const l2DoneText = await page2.innerText('#srsDoneBox');
-    assert.ok(l2DoneText.includes('không có từ vựng nào đến hạn'), 'Learner 2 must have 0 cards due');
+    // Learner 2 has no due cards
+    await page2.goto(`http://127.0.0.1:${webPort}/home`);
+    await page2.waitForSelector('#learnerShell');
+    const l2Review = await srsApi(page2, '/api/learner/review/start', {});
+    assert.equal(l2Review.status, 200);
+    assert.equal(l2Review.json.data.done, true, 'Learner 2 must have 0 cards due');
 
     // Learner 2 visits Learner 1 context /learn/[context1Id]: access rejected in UI and API
     await page2.goto(`http://127.0.0.1:${webPort}/learn/${CONTEXT1_ID}`);
