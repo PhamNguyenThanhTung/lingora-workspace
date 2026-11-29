@@ -18,19 +18,23 @@ Trạng thái dùng: `MERGED` (đã vào main), `PR_OPEN`, `OWNER` (chờ chủ 
 | Sửa seed khi DB dev đã có demo | PR #37 merged |
 | Kế hoạch, audit UI, ảnh hành trình | PR #39 merged |
 
-## 2. Lỗi nghiệm thu M4 (PR #29, nguồn `5e83429`)
+## 2. Nghiệm thu lại M4 trên `main` (2026-11-29)
 
-Báo cáo M4 chạy trước khi U2 và các PR language-helper vào main. Đối chiếu code hiện tại trên main:
+Chạy trên `origin/main` sau PR #36/#37/#39: Chromium thật (Playwright) với production build local, PostgreSQL disposable, auth synthetic, axe-core `color-contrast`. Học viên đã onboard khoá EN A1, các viewport 375, 390 và 1440 px.
 
-| Mã | Lỗi | Dấu vết trong main | Trạng thái |
+**Gate tự động:** typecheck PASS; feature (web 439, admin, lesson-content 100) và component (web, admin) đều 0 fail; build admin + web PASS. Không chạy integration/E2E PostgreSQL trong lần này.
+
+| Mã | Lỗi M4 | Kết quả trên main | Bằng chứng |
 |---|---|---|---|
-| M4-F01 | Catalogue tràn ngang 375px | Chưa kiểm lại trên trình duyệt | **Cần chạy lại nghiệm thu** |
-| M4-F02 | Tương phản thấp (badge khoá, XP, gems) | Chưa kiểm lại; U2 đổi theme | **Cần chạy lại nghiệm thu** |
-| M4-F03 | Focus thoát modal | `useDialogFocus.ts` (U2) và dọn race focus (TST-01) | Có sửa trong code, chưa nghiệm thu lại |
-| M4-F04 | `lang` sai ở practice/SRS | `LangText.tsx`; `lang={contentLang}` ở `PracticeSection`, `WarmUpStep`, `ReviewView` | Có sửa trong code, chưa nghiệm thu lại |
-| M4-F05 | Tiền tố "Bài N" không nhất quán | `shared/lesson-title.ts` (`numberedTitle`) dùng ở Catalogue, player, PathMap | Có sửa trong code, chưa nghiệm thu lại |
+| M4-F01 | Catalogue tràn ngang 375px | **PASS** | scrollWidth = innerWidth ở `/home`, catalogue, player, `/profile`, `/quests`, `/write` (375, 390, 1440) |
+| M4-F02 | Tương phản thấp | **FAIL (còn)** | Catalogue: badge "Chưa đọc" 3,66 và badge "Khóa" 3,54 (4 vi phạm); `/profile`: chữ `muted` ở danh sách thành tích 3,57 (12 vi phạm). `/home`, `/quests`, `/write`, player: 0 vi phạm. Badge XP/gems hết lỗi |
+| M4-F03 | Focus thoát modal | **PASS** (popover khoá bài, bottom sheet đổi lộ trình) | Focus vào đúng hộp thoại, Tab giữ trong hộp, Esc đóng và trả focus về nút gọi. Modal xác nhận nộp bài của giáo viên chưa kiểm lại |
+| M4-F04 | `lang` sai ở practice/SRS | **FAIL (một phần)** | Màn kết quả có `lang={contentLang}` theo code; nhưng khi đang làm bài, câu hỏi (`practice-question`), đề và lựa chọn không có `lang`, thừa hưởng `vi`. SRS/Warm-up chưa chạy lại |
+| M4-F05 | Tiền tố "Bài N" | **PASS** | Home: "Bài 1: Chào hỏi cơ bản"; player và breadcrumb cùng tiêu đề; không còn lệch tiền tố. Tiêu đề bài trong Catalogue dựa vào code (`numberedTitle`), chưa đọc được bằng selector |
 
-Kết luận: chưa thể ghi "đã sửa" cho cả 5 lỗi. Cần chạy lại bộ nghiệm thu M4 trên main hiện tại để đóng.
+Kết luận: **Release A vẫn chưa đạt**. F01, F03, F05 đã sửa; F02 và F04 còn lỗi. Lỗi còn lại nhỏ, nằm ở CSS màu badge/`muted` và thiếu thuộc tính `lang` ở khối làm bài.
+
+Không kiểm lại trong lần này: thiết bị thật, IME, trình đọc màn hình, zoom 200%, reduced motion, offline retry, đường giáo viên/Admin, SRS và Writing SRS.
 
 ## 3. PR đang mở
 
