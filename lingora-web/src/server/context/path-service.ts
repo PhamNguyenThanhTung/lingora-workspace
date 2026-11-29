@@ -131,7 +131,13 @@ export async function buildLearningPath(
   const open = [...openAttempts, ...openReading]
     .sort((a, b) => b.startedAt.valueOf() - a.startedAt.valueOf())
     .find(row => available.get(row.lessonId)?.revisionId === row.lessonRevisionId);
-  const current = (open && available.get(open.lessonId)) || available.values().next().value;
+  // After a level-skip the lower level's lessons stay open but are not where the learner continues:
+  // prefer the first open lesson of the working level, then fall back to any open lesson.
+  const workingLevelLessonIds = new Set(
+    units.filter(unit => unit.levelId === c.workingLevel!.id).flatMap(unit => unit.lessons.map(lesson => lesson.id)),
+  );
+  const firstOpenInWorkingLevel = [...available.entries()].find(([lessonId]) => workingLevelLessonIds.has(lessonId))?.[1];
+  const current = (open && available.get(open.lessonId)) || firstOpenInWorkingLevel || available.values().next().value;
   let continueLearning: ContinueLearningDto | null = null;
   if (current) {
     current.node.state = 'CURRENT';
