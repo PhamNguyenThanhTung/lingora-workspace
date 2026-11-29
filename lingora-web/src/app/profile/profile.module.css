@@ -36,5 +36,5 @@
 .dayOn { background: var(--success-soft); color: var(--success-ink); border-color: #b7e8c9; font-weight: 800; }
 .badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; list-style: none; }
 .badge { padding: 12px; border-radius: var(--radius-md); background: var(--surface-sunken); }
-.badgeOff { opacity: 0.75; }
+.badgeOff { border: 1px dashed var(--border-subtle); } /* no opacity: keeps text at AA contrast (M4-F02) */
 .error { color: var(--danger-ink, #a3262a); font-weight: 700; }

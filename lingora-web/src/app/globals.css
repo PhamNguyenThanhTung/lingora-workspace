@@ -1670,7 +1670,7 @@ input[type='text'].form-input {
   box-shadow: 0 4px 0 var(--border-subtle);
 }
 
-.lesson-card.is-locked { opacity: 0.75; }
+.lesson-card.is-locked { background: var(--surface-sunken); } /* no opacity: dimming drops text below WCAG AA (M4-F02) */
 .lesson-card__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .lesson-card__title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-weight: 700; }
 .lesson-card__title-row > span:not(:first-child) { font-size: var(--font-size-ref); font-weight: 600; color: var(--text-muted); white-space: nowrap; }

@@ -480,7 +480,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                           onChange={() => setSelectedOptionId(opt.id)}
                           disabled={inputBlocked}
                         />
-                        <span>{opt.text}</span>
+                        <span lang={contentLang}>{opt.text}</span>
                       </label>
                     ))}
                   </div>
@@ -488,7 +488,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
 
                 {attempt.nextExercise.type === 'FILL_BLANK' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div className="practice-question" style={{ margin: 0 }}>
+                    <div className="practice-question" lang={contentLang} style={{ margin: 0 }}>
                       {(prompt?.sentence || '').replace('____', '[ ____________ ]')}
                     </div>
                     <div>
@@ -499,6 +499,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                         type="text"
                         id="fillBlankInput"
                         className="practice-text-input"
+                        lang={contentLang}
                         value={textInput}
                         onChange={(e) => setTextInput(e.target.value)}
                         placeholder="Nhập từ chính xác..."
@@ -518,11 +519,11 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                     <div className="practice-prompt-card">
                       <div>
                         <span style={{ fontWeight: 800 }}>Câu gốc: </span>
-                        <span>{prompt?.sourceSentence}</span>
+                        <span lang={contentLang}>{prompt?.sourceSentence}</span>
                       </div>
                       <div>
                         <span style={{ fontWeight: 800 }}>Cấu trúc: </span>
-                        <span>{prompt?.targetPattern}</span>
+                        <span lang={contentLang}>{prompt?.targetPattern}</span>
                       </div>
                     </div>
                     <div>
@@ -532,6 +533,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                       <input
                         type="text"
                         id="grammarInput"
+                        lang={contentLang}
                         className="practice-text-input"
                         value={textInput}
                         onChange={(e) => setTextInput(e.target.value)}
@@ -566,7 +568,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                               onClick={() => setReorderTokens(reorderTokens.filter((id) => id !== tokenId))}
                               disabled={inputBlocked}
                             >
-                              {tokenObj?.text || tokenId} ✕
+                              <span lang={contentLang}>{tokenObj?.text || tokenId}</span> ✕
                             </button>
                           );
                         })
@@ -586,7 +588,7 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                             }}
                             disabled={isSelected || inputBlocked}
                           >
-                            {t.text}
+                            <span lang={contentLang}>{t.text}</span>
                           </button>
                         );
                       })}
