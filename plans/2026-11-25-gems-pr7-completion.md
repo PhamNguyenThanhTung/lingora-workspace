@@ -1,6 +1,6 @@
 # Hoàn thiện PR #7 — Kim cương 💎 (Phase 5, bản thu gọn)
 
-Ngày: 2026-11-25 · Trạng thái: CHỜ DUYỆT · PR: https://github.com/PhamNguyenThanhTung/lingora-workspace/pull/7
+Ngày: 2026-11-25 · Trạng thái: HOÀN THÀNH (2026-11-25) · PR: https://github.com/PhamNguyenThanhTung/lingora-workspace/pull/7
 
 ## Phạm vi
 
@@ -105,7 +105,41 @@ Với một tài khoản học viên (tài khoản cũ đã học bài 1 thì h�
 
 ## Xong khi
 
-- [ ] Bước 1–2: test mới pass, CI #7 xanh
-- [ ] Bước 3: `migrate status` báo up to date trên Supabase
-- [ ] Bước 4: #7 merged
-- [ ] Bước 5: nghiệm thu production đạt cả 5 ý
+- [x] Bước 1–2: test mới pass, CI #7 xanh
+- [x] Bước 3: `migrate status` báo up to date trên Supabase
+- [x] Bước 4: #7 merged
+- [x] Bước 5: nghiệm thu production đạt cả 5 ý
+
+## Kết quả nghiệm thu production (2026-11-25)
+
+Tài khoản học viên học Bài 2, đúng hết 6 câu lượt đầu:
+
+- Màn ăn mừng: 💎 +15 (+5 hoàn thành bài, +5 nhiệm vụ ngày, +5 điểm tuyệt đối), +40 XP.
+- Trang chủ: `#totalGemsBadge` từ 0 lên 15. Làm lại bài: +0 XP, không cộng kim cương, tổng vẫn 15.
+- Không 503 khi hoàn thành bài.
+
+### Sự cố gặp phải: 503 hàng loạt ở API học viên
+- Nguyên nhân (đọc từ log sau PR #9): `PrismaClientInitializationError` / `POOL_MAX_CLIENTS` — Supabase session
+  pooler (cổng 5432) hết slot vì mỗi instance serverless của Prisma mở nhiều kết nối. Không liên quan code kim cương.
+- Cách sửa: `DATABASE_URL` trên Vercel (biến Sensitive, chủ dự án tự đổi) chuyển sang transaction pooler
+  cổng 6543 kèm `?pgbouncer=true&connection_limit=1`. `DIRECT_URL` giữ nguyên cho `prisma migrate`.
+- PR #9 thêm log an toàn (`describeDbError`, chỉ nhãn trong allowlist, không ghi nguyên văn lỗi Prisma).
+- Việc còn lại: project admin (`lingora-workspace`) nếu dùng chung chuỗi kết nối cũ thì đổi tương tự.
+
+## Giai đoạn tiếp theo: nghiệm thu hành trình giáo viên → học viên (2026-11-25, đề xuất)
+
+Hành trình chuẩn: Giáo viên soạn → xem trước → gửi duyệt → Admin xuất bản → học viên học → luyện tập →
+nhận kết quả → ôn lại. Tim, đóng băng chuỗi, bảng xếp hạng, linh vật, Profile: để sau.
+
+Thứ tự ưu tiên:
+1. **Giáo viên soạn bài**: thao tác dễ hiểu, lưu đáng tin cậy, báo lỗi rõ, sửa bài thuận tiện, xem trước sát màn học viên.
+2. **Học viên học bài**: nội dung rõ, bài tập có ý nghĩa, phản hồi giúp hiểu lỗi, tiến độ/bước tiếp theo dễ thấy, dùng tốt trên điện thoại.
+3. **Chất lượng nội dung**: một chương hoàn chỉnh, bài trước chuẩn bị bài sau, từ vựng và bài tập ăn khớp.
+4. **Cải thiện UI** theo các chỗ vướng tìm được ở trên.
+5. **Đa ngôn ngữ**: toàn bộ kiểm thử mới chỉ trên tiếng Anh; phải chạy lại hành trình với các ngôn ngữ đích khác
+   (chấm đáp án, nhập liệu/dấu, bố cục, nội dung seed) và ghi lại khác biệt.
+
+Quy tắc: lỗi chặn đăng nhập, mất dữ liệu hoặc không hoàn thành được bài sửa ngay; còn lại sửa theo mức ảnh hưởng.
+Ảnh chụp và bảng ghi chỗ vướng của đợt nghiệm thu dùng luôn cho báo cáo.
+
+Việc kế tiếp: lập kế hoạch nghiệm thu chi tiết (kịch bản từng vai, danh sách ngôn ngữ, mẫu ghi lỗi) rồi chạy thử một chương thật.
