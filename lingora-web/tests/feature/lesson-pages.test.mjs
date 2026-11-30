@@ -101,22 +101,27 @@ test('Production Navigation: /home -> enterContextBtn -> /learn/[contextId] cata
   });
 });
 
+test('"Chỉnh mục tiêu" link reopens "Quản lý lộ trình" even after it was closed', async () => {
+  await withLearner(async (page) => {
+    const summary = page.locator('#contextManager > summary');
+    const link = page.locator('#editGoalLink');
+    await link.waitFor({ state: 'visible' });
+    const isOpen = () => page.locator('#contextManager').evaluate((el) => el.open);
+
+    await link.click();
+    await page.waitForFunction(() => document.querySelector('#contextManager')?.open === true);
+    await summary.click();
+    assert.equal(await isOpen(), false);
+
+    // Same hash is already in the URL: no hashchange fires, the click itself must reopen the section.
+    await link.click();
+    await page.waitForFunction(() => document.querySelector('#contextManager')?.open === true);
+  });
+});
+
 test('Mutation F Control & Production Callback: "Mở nội dung" sends start -> reconciles to "Đang đọc" -> reveals content -> "Hoàn thành đọc nội dung" sends complete -> "Đã đọc"', async () => {
   await withLearner(async (page) => {
-    // Navigate directly to Lesson 1 player
-    await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#lessonPlayerView').waitFor({ state: 'visible' });
-
-    // Verify initial unstarted state
-    const initialBadge = await page.locator('#readingStateBadge').textContent();
-    assert.match(initialBadge, /Chưa đọc/);
-    await page.locator('#unstartedNotice').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('#lessonContentContainer').count(), 0);
-
-    const startBtn = page.locator('#startReadingBtn');
-    await startBtn.waitFor({ state: 'visible' });
-
-    // Intercept network call to verify exact start payload and callback wiring
+    // Capture the start call that the player makes by itself when the lesson opens
     let startCalled = false;
     page.on('request', (req) => {
       if (req.url().includes('/consumption') && req.method() === 'POST') {
@@ -128,8 +133,12 @@ test('Mutation F Control & Production Callback: "Mở nội dung" sends start ->
       }
     });
 
-    // Click "Mở nội dung"
-    await startBtn.click();
+    // Navigate directly to Lesson 1 player: the lesson auto-opens (no extra "Mở nội dung" click)
+    await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
+    await page.locator('#lessonPlayerView').waitFor({ state: 'visible' });
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#startReadingBtn').count(), 0);
+    assert.equal(await page.locator('#unstartedNotice').count(), 0);
 
     // Verify UI reconciles to "Đang đọc" and content is revealed
     await page.waitForFunction(() => {
@@ -141,7 +150,8 @@ test('Mutation F Control & Production Callback: "Mở nội dung" sends start ->
     await page.locator('#lessonContentContainer').waitFor({ state: 'visible' });
     await page.locator('#contentBlocksSection').waitFor({ state: 'visible' });
     await page.locator('#vocabularySection').waitFor({ state: 'visible' });
-    await page.locator('#exercisesSection').waitFor({ state: 'visible' });
+    // Exercises are only answerable in the practice section, never previewed read-only inside the lesson body
+    assert.equal(await page.locator('#lessonContentContainer #exercisesSection').count(), 0);
 
     // Verify reading explanation is shown
     const explanation = await page.locator('#readingExplanation').textContent();
@@ -190,21 +200,20 @@ test('Mutation F Control & Production Callback: "Mở nội dung" sends start ->
 
 test('Stale publication error: 409 PUBLICATION_CHANGED displays safe reload prompt', async () => {
   await withLearner(async (page) => {
+    // Simulate publication change between page render and the player's automatic start call
+    await page.route('**/consumption', async (route) => {
+      server.fixture.lessons[0].activeRevisionId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+      server.fixture.lessons[0].activeRevision = {
+        id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        lessonId: lesson1Id,
+        revisionNo: 2,
+        status: 'PUBLISHED',
+        title: { vi: 'Bài 1: Tái bản', en: 'Lesson 1: Republished' },
+        contentBlocks: [{ type: 'paragraph', text: 'Nội dung mới.' }],
+      };
+      await route.continue();
+    });
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#startReadingBtn').waitFor({ state: 'visible' });
-
-    // Simulate publication change before click
-    server.fixture.lessons[0].activeRevisionId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-    server.fixture.lessons[0].activeRevision = {
-      id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
-      lessonId: lesson1Id,
-      revisionNo: 2,
-      status: 'PUBLISHED',
-      title: { vi: 'Bài 1: Tái bản', en: 'Lesson 1: Republished' },
-      contentBlocks: [{ type: 'paragraph', text: 'Nội dung mới.' }],
-    };
-
-    await page.locator('#startReadingBtn').click();
     await page.locator('#actionAlert').waitFor({ state: 'visible' });
 
     const alertText = await page.locator('#actionAlert').textContent();
@@ -213,27 +222,14 @@ test('Stale publication error: 409 PUBLICATION_CHANGED displays safe reload prom
   });
 });
 
-test('Audio failure handling: Listening exercise handles audio error gracefully without crashing', async () => {
+test('Exercises are not previewed read-only in the lesson body before practice starts', async () => {
   await withLearner(async (page) => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#startReadingBtn').click();
-    await page.locator('#exercisesSection').waitFor({ state: 'visible' });
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' });
+    await page.locator('#practiceSection').waitFor({ state: 'visible' });
 
-    // Find audio element and trigger synthetic error event
-    await page.evaluate(() => {
-      const audio = document.querySelector('audio');
-      if (audio) {
-        audio.dispatchEvent(new Event('error'));
-      }
-    });
-
-    // Audio error alert appears without crashing the page
-    const audioErr = page.locator('.audio-error-box');
-    await audioErr.waitFor({ state: 'visible' });
-    const errText = await audioErr.textContent();
-    assert.match(errText, /Không thể tải âm thanh/);
-
-    // Page and rest of exercises remain interactive
+    assert.equal(await page.locator('#exercisesSection').count(), 0);
+    assert.equal(await page.getByText('Chỉ đọc', { exact: true }).count(), 0);
     assert.equal(await page.locator('#completeReadingBtn').isVisible(), true);
   });
 });
@@ -242,7 +238,6 @@ test('Gating persistence on catalogue: Completing reading on Lesson 1 does NOT u
   await withLearner(async (page) => {
     // 1. Mark Lesson 1 as read
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#startReadingBtn').click();
     await page.locator('#completeReadingBtn').waitFor({ state: 'visible' });
     await page.locator('#completeReadingBtn').click();
     await page.locator('#completedStateBtn').waitFor({ state: 'visible' });
@@ -267,7 +262,6 @@ test('Gating persistence on catalogue: Completing reading on Lesson 1 does NOT u
 test('Next-style refresh preserves document but remounts X player for unstarted Y', async () => {
   await withLearner(async page => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#startReadingBtn').click();
     await page.locator('#completeReadingBtn').waitFor();
     await page.evaluate(() => { window.__sameDocument = 'retained'; });
     const X = structuredClone(server.fixture.consumptions[0]);
@@ -278,10 +272,7 @@ test('Next-style refresh preserves document but remounts X player for unstarted 
     await page.locator('#reloadBtn').click();
     await page.getByRole('heading',{name:'Published Y',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.__sameDocument),'retained');
-    assert.equal(await page.locator('#readingStateBadge').innerText(),'Chưa đọc');
-    assert.equal(await page.locator('#lessonContentContainer').count(),0);
-    assert.equal(await page.locator('#completeReadingBtn').count(),0);
-    await page.locator('#startReadingBtn').click();
+    // The remounted player opens the new publication Y by itself.
     await page.locator('#completeReadingBtn').waitFor();
     assert.equal(server.fixture.consumptions.length,2);
     assert.deepEqual(server.fixture.consumptions.find(r=>r.lessonRevisionId===revision1Id),X);
@@ -292,7 +283,7 @@ test('Next-style refresh preserves document but remounts X player for unstarted 
 test('actual player pending/network failure → usable content → actual retry; session and disabled denial never succeed', async () => {
   await withLearner(async page => {
     await page.goto(`${origin}/learn/${contextId}/${lesson1Id}`);
-    await page.locator('#startReadingBtn').click();await page.locator('#completeReadingBtn').waitFor();
+    await page.locator('#completeReadingBtn').waitFor();
     let release;const held=new Promise(r=>{release=r});
     await page.route('**/consumption',async route=>{await held;await route.abort();});
     await page.locator('#completeReadingBtn').click();

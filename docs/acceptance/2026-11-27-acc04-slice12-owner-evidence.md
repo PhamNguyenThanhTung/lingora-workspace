@@ -1,6 +1,6 @@
 # ACC-04 — Hồ sơ Evidence Slice 12 (Xác nhận Email Cross-Device)
 
-Ngày soạn khung hồ sơ: 2026-11-27 · Luồng: **L4 — Chỉ đọc** · Spec tham chiếu: [`plans/2026-11-21-slice-12-cross-device-confirmation.md`](../../plans/2026-11-21-slice-12-cross-device-confirmation.md) và [`plans/2026-11-27-mvp-acceptance-and-gamified-ui-spec.md`](../../plans/2026-11-27-mvp-acceptance-and-gamified-ui-spec.md) (§3.1 Q5, §13 ACC-04, §19.2).
+Ngày soạn khung hồ sơ: 2026-11-27 · Luồng: **L4 — Chỉ đọc** · Spec tham chiếu: ``plans/2026-11-21-slice-12-cross-device-confirmation.md`` và ``plans/2026-11-27-mvp-acceptance-and-gamified-ui-spec.md`` (§3.1 Q5, §13 ACC-04, §19.2).
 
 ## 1. Trạng thái hiện tại (trước khi chủ dự án điền bổ sung)
 

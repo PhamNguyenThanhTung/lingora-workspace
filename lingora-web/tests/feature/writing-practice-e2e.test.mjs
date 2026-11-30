@@ -224,8 +224,7 @@ test('production learner flow creates, grades, completes, and restarts a writing
 
   try {
     await page.goto(`${serverOrigin}/learn/${fixture.ctxA}/${fixture.lesson}`);
-    await page.locator('#startReadingBtn').waitFor({ state: 'visible' });
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#lessonContentContainer').waitFor({ state: 'visible' });
     assert.equal(
       await page.locator('#lessonContentContainer').locator('#start-practice-btn-script-character').count(),
@@ -320,7 +319,7 @@ test('production Japanese learner flow keeps writing separate from lesson comple
     await page.goto(`${serverOrigin}/learn/${japaneseContextId}`);
     await page.locator(`#lessonLink-${firstLesson.id}`).click();
     await page.waitForURL(`${serverOrigin}/learn/${japaneseContextId}/${firstLesson.id}`);
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#lessonContentContainer').waitFor({ state: 'visible' });
     assert.equal((await page.locator('#character-glyph-char_hiragana_i').innerText()).trim(), 'い');
     await page.locator('#start-practice-btn-char_hiragana_i').click();
@@ -401,8 +400,7 @@ test('production Japanese learner flow keeps writing separate from lesson comple
     await page.goto(`${serverOrigin}/learn/${japaneseContextId}`);
     await page.locator(`#lessonLink-${nextLesson.id}`).waitFor({ state: 'visible' });
     await page.goto(`${serverOrigin}/learn/${japaneseContextId}/${nextLesson.id}`);
-    await page.locator('#startReadingBtn').waitFor({ state: 'visible' });
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#lessonContentContainer').waitFor({ state: 'visible' });
     assert.equal((await page.locator('#character-glyph-char_katakana_a').innerText()).trim(), 'ア');
   } finally {
@@ -482,7 +480,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
     assert.match(await page.locator('#playerErrorBox').innerText(), /Bài học chưa mở khóa/);
 
     await page.goto(`${serverOrigin}/learn/${chineseContextId}/${pinyinLesson.id}`);
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#lessonContentContainer').waitFor({ state: 'visible' });
     const pinyinText = await page.locator('#lessonContentContainer').innerText();
     for (const tone of ['mā', 'má', 'mǎ', 'mà']) assert.ok(pinyinText.includes(tone));
@@ -510,7 +508,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
 
     await page.goto(`${serverOrigin}/learn/${chineseContextId}`);
     await page.locator(`#lessonLink-${firstHanziLesson.id}`).click();
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#character-glyph-zh_char_one').waitFor({ state: 'visible' });
     assert.equal((await page.locator('#character-glyph-zh_char_one').innerText()).trim(), '一');
     assert.match(await page.locator('#character-reading-zh_char_one').innerText(), /yī/);
@@ -596,8 +594,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
     await page.goto(`${serverOrigin}/learn/${chineseContextId}`);
     await page.locator(`#lessonLink-${componentLesson.id}`).waitFor({ state: 'visible' });
     await page.goto(`${serverOrigin}/learn/${chineseContextId}/${componentLesson.id}`);
-    await page.locator('#startReadingBtn').waitFor({ state: 'visible' });
-    await page.locator('#startReadingBtn').click();
+    await page.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     await page.locator('#character-glyph-zh_char_mouth').waitFor({ state: 'visible' });
     assert.equal((await page.locator('#character-glyph-zh_char_mouth').innerText()).trim(), '口');
   } finally {

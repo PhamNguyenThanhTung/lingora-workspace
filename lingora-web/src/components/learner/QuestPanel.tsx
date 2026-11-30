@@ -72,6 +72,9 @@ export function QuestPanel({ shell }: { shell: ShellData }) {
             {dailyProgress.reviewsCompletedToday} từ đã ôn
           </span>
         </div>
+        <a id="editGoalLink" href="/home#contextManager" style={{ display: 'inline-block', marginTop: 8, fontWeight: 700 }}>
+          Chỉnh mục tiêu
+        </a>
         {shell.streak.longestStreak > 0 && (
           <p className={styles.muted} style={{ marginTop: 8 }}>Kỷ lục chuỗi ngày: {shell.streak.longestStreak} ngày</p>
         )}

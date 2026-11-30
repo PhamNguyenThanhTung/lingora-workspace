@@ -270,10 +270,9 @@ async function run() {
     console.log(`✔ Navigated to Lesson 1 Practice: /learn/${CONTEXT_ID}/${lesson1Id}`);
 
     // Complete reading if not completed
-    const startReadingBtn = page.locator('#startReadingBtn');
-    if (await startReadingBtn.isVisible()) {
-      await startReadingBtn.click();
-      await page.waitForSelector('#completeReadingBtn', { timeout: 10000 });
+    // The lesson auto-opens, so reading is either in progress or already completed.
+    await page.locator('#completeReadingBtn, #completedStateBtn').first().waitFor({ state: 'visible', timeout: 10000 });
+    if (await page.locator('#completeReadingBtn').isVisible()) {
       await page.click('#completeReadingBtn');
       await page.waitForSelector('#completedStateBtn', { timeout: 10000 });
     }

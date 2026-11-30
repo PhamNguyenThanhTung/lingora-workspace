@@ -47,7 +47,7 @@ Canonical UC-01–14 identity/count is unchanged. [Addendum](study-focus-addendu
 
 ## Traceability Addendum — Historical Snapshot (2026-10-10 / 2026-10-22)
 
-This addendum preserves the role/governance/security trace for ADR-034/035 at the snapshot dates. It supplements, but does not rewrite, the historical Phase 0 matrix below. Repository evidence describes artifacts inspected at that time, not the current checkout. For current implementation state, see [current task](../plans/current-task.md) and [product database](design/physical/README.md). Approved business rules remain governed by their controlling ADRs.
+This addendum preserves the role/governance/security trace for ADR-034/035 at the snapshot dates. It supplements, but does not rewrite, the historical Phase 0 matrix below. Repository evidence describes artifacts inspected at that time, not the current checkout. For current implementation state, see [roadmap](../plans/roadmap.md) and [product database](design/physical/README.md). Approved business rules remain governed by their controlling ADRs.
 
 | Business flow / requirement | Current UC | Approved rule | Diagram / controlling source | Repository evidence — Historical Snapshot (2026-10-10 / 2026-10-22) |
 |---|---|---|---|---|

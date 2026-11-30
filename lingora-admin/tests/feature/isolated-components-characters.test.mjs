@@ -2,6 +2,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { startIsolatedServer } from './isolated-server.mjs';
 
@@ -10,10 +11,7 @@ const { chromium } = require('playwright');
 
 const TEST_PORT = 3015;
 const TEST_URL = `http://127.0.0.1:${TEST_PORT}`;
-const SCREENSHOT_DIR = path.resolve(
-  import.meta.dirname,
-  '../../../docs/acceptance/ext02-screenshots'
-);
+const SCREENSHOT_DIR = path.join(os.tmpdir(), 'lingora-ext02-screenshots');
 
 const JA_LANG_ID = '44444444-4444-4444-8444-444444444444';
 const ZH_LANG_ID = '77777777-7777-4777-8777-777777777777';

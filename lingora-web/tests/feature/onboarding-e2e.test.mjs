@@ -398,8 +398,8 @@ async function run() {
 
     // Click into first lesson
     await firstLessonBtn.click();
-    await defPage.waitForSelector('#lessonContentContainer, #startReadingBtn', { state: 'visible' });
-    await defPage.locator('#startReadingBtn').click();
+    await defPage.waitForSelector('#lessonContentContainer', { state: 'visible' });
+    await defPage.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     console.log('✔ Started the first lesson through the server-provided href');
 
     // Database assertions for Learner 1
@@ -493,7 +493,7 @@ async function run() {
     // Step 7: Confirmation
     await srPage.waitForSelector('#stepResult', { state: 'visible' });
     await srPage.locator('#btnStartFirstLesson').click();
-    await srPage.locator('#startReadingBtn').click();
+    await srPage.locator('#completeReadingBtn').waitFor({ state: 'visible' }); // lesson auto-opens
     console.log('✔ Learner 2 SELF_REPORT onboarding completed and first lesson opened');
 
     // Database assertions for Learner 2

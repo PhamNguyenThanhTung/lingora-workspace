@@ -753,8 +753,8 @@ async function run() {
     await page.waitForURL(`**/learn/${CONTEXT1_ID}/${lesson1Id}`);
 
     // Learner opens reading content ("Mở nội dung")
-    await page.waitForSelector('#startReadingBtn', { timeout: 10000 });
-    await page.click('#startReadingBtn');
+    await page.waitForSelector('#completeReadingBtn', { timeout: 10000 });
+    
     await page.waitForSelector('#lessonContentContainer', { timeout: 10000 });
     console.log('✔ Opened lesson reading content: lessonContentContainer rendered');
 
@@ -918,7 +918,7 @@ async function run() {
     // Enter Lesson 2 to prove progression
     await page.click(`#lessonLink-${lesson2Id}`);
     await page.waitForURL(`**/learn/${CONTEXT1_ID}/${lesson2Id}`);
-    await page.waitForSelector('#startReadingBtn', { timeout: 10000 });
+    await page.waitForSelector('#completeReadingBtn', { timeout: 10000 });
     console.log('✔ Successfully navigated into Lesson 2: startReadingBtn is visible');
 
     // Step 5.7: Age owned SRS cards in DB & Due SRS Review Session (P4/P5)

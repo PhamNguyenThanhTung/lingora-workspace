@@ -52,6 +52,27 @@ export function ContextManager({ actions, uiLocale }: ContextManagerProps) {
     if (recoveringContextId) setOpen(true);
   }, [recoveringContextId]);
 
+  // Deep link from the "Mục tiêu hôm nay" card (/home#contextManager): open and scroll to the section.
+  // Clicking the link again when the hash is already set fires no hashchange, so also handle the click itself.
+  React.useEffect(() => {
+    const reveal = () => {
+      setOpen(true);
+      document.getElementById('contextManager')?.scrollIntoView({ block: 'start' });
+    };
+    const onHash = () => { if (window.location.hash === '#contextManager') reveal(); };
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href$="#contextManager"]');
+      if (link) reveal();
+    };
+    onHash();
+    window.addEventListener('hashchange', onHash);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+
   return (
     <details
       id="contextManager"

@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { WritingPracticeModal } from '../learn/[contextId]/[lessonId]/WritingPracticeModal.tsx';
 import { WritingDueSection } from './WritingDueSection.tsx';
+import { kanaRank } from './kana-order.ts';
 import type { FreePracticeCharacterDto } from '../../server/writing/free-practice-service.ts';
 
 const SCRIPT_LABELS: Record<string, string> = {
@@ -26,8 +27,18 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
   const scripts = useMemo(() => Array.from(new Set(characters.map((c) => c.scriptType))), [characters]);
   const [script, setScript] = useState<string>(scripts[0] ?? '');
   const [active, setActive] = useState<FreePracticeCharacterDto | null>(null);
+  const [query, setQuery] = useState('');
 
-  const visible = characters.filter((c) => c.scriptType === script);
+  const isKana = script === 'HIRAGANA' || script === 'KATAKANA';
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = characters.filter(
+      (c) =>
+        c.scriptType === script &&
+        (!q || [c.glyph, c.reading, c.romanization, c.meaning].some((v) => v && v.toLowerCase().includes(q))),
+    );
+    return isKana ? [...list].sort((a, b) => kanaRank(a) - kanaRank(b) || a.strokeCount - b.strokeCount) : list;
+  }, [characters, script, query, isKana]);
   const practised = characters.filter((c) => c.attempts > 0).length;
 
   return (
@@ -46,13 +57,23 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
             type="button"
             role="tab"
             aria-selected={s === script}
-            className={s === script ? 'btn btn-primary' : 'btn'}
-            onClick={() => setScript(s)}
+            className={s === script ? 'btn btn-primary' : 'btn btn-outline'}
+            onClick={() => { setScript(s); setQuery(''); }}
           >
             {SCRIPT_LABELS[s] ?? s} ({characters.filter((c) => c.scriptType === s).length})
           </button>
         ))}
       </div>
+
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Tìm chữ, cách đọc hoặc nghĩa…"
+        aria-label="Tìm chữ"
+        style={{ width: '100%', maxWidth: 360, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--color-border, #d0d5dd)', marginBottom: 14 }}
+      />
+      {visible.length === 0 && <p>Không tìm thấy chữ phù hợp.</p>}
 
       <ul
         aria-label={SCRIPT_LABELS[script] ?? script}
@@ -78,7 +99,7 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
               }}
             >
               <span lang={script.startsWith('HANZI') ? 'zh' : 'ja'} style={{ fontSize: 34, lineHeight: 1.1 }}>{c.glyph}</span>
-              <span style={{ fontSize: 12 }}>{c.reading || c.romanization || c.meaning || ''}</span>
+              <span style={{ fontSize: 12 }}>{(isKana ? c.romanization || c.reading : c.reading || c.romanization) || c.meaning || ''}</span>
               <span style={{ fontSize: 11, opacity: 0.75 }}>{c.bestScore != null ? `${c.bestScore} điểm` : `${c.strokeCount} nét`}</span>
             </button>
           </li>

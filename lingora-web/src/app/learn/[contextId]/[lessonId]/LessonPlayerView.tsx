@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { PracticeSection } from './PracticeSection';
 import { WritingPracticeModal, type WritingPracticeCharacter } from './WritingPracticeModal';
@@ -102,6 +102,16 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
       setIsActionPending(false);
     }
   };
+
+  // Auto-open the lesson: the learner already clicked "Bắt đầu học", so skip the extra "Mở nội dung" step.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (data && readingState === 'NOT_STARTED' && !autoStarted.current) {
+      autoStarted.current = true;
+      void handleAction('start');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const renderHeader = () => (
     <header className="app-header">
@@ -234,9 +244,6 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
             >
               {lessonTitle || 'Nội dung bài học'}
             </h1>
-            <span style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}>
-              Phiên bản nội dung: #{revision.revisionNo}
-            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
@@ -345,11 +352,13 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
         {readingState === 'NOT_STARTED' ? (
           <div id="unstartedNotice" className="empty-state-box" style={{ padding: '32px 20px' }}>
             <p className="empty-state-text" style={{ marginBottom: '12px' }}>
-              Nội dung bài học chưa được mở.
+              {isActionPending ? 'Đang mở nội dung bài học…' : 'Nội dung bài học chưa được mở.'}
             </p>
-            <p style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}>
-              Vui lòng nhấn nút <strong>Mở nội dung</strong> ở trên để bắt đầu đọc bài học.
-            </p>
+            {!isActionPending && (
+              <p style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}>
+                Vui lòng nhấn nút <strong>Mở nội dung</strong> ở trên để bắt đầu đọc bài học.
+              </p>
+            )}
           </div>
         ) : (
           <div id="lessonContentContainer" style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
@@ -357,16 +366,18 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
               enableSpeech
               languageCode={data.languageCode}
               onStartWritingPractice={setActivePracticeCharacter}
-              presentation={
-                revision.presentation ??
-                toLessonPresentationDto(
-                  revision.blocks && revision.blocks.length > 0
-                    ? revision.blocks
-                    : adaptLegacyParagraphs(revision.id, revision.contentBlocks),
-                  vocabulary,
-                  exercises
-                )
-              }
+              presentation={{
+                // Exercises are answered in PracticeSection below; don't preview them read-only here.
+                ...(revision.presentation ??
+                  toLessonPresentationDto(
+                    revision.blocks && revision.blocks.length > 0
+                      ? revision.blocks
+                      : adaptLegacyParagraphs(revision.id, revision.contentBlocks),
+                    vocabulary,
+                    exercises
+                  )),
+                exercises: [],
+              }}
             />
           </div>
         )}
