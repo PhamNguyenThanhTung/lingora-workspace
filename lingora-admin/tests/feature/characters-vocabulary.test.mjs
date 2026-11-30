@@ -1,11 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import {
-  segmentCanonicalForm,
-  computeVocabularyCharacterMapping,
-  validateVocabularyCharacterInput,
-} from '../../src/server/characters/index.ts';
+import { validateVocabularyCharacterInput } from '../../src/server/characters/index.ts';
+import { segmentCanonicalForm, computeVocabularyCharacterMapping } from '../../src/server/characters/vocabulary.ts';
 
 describe('S6-03: Grapheme Segmentation (Intl.Segmenter)', () => {
   test('segments Japanese text into discrete graphemes', () => {

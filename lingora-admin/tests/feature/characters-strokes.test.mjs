@@ -6,13 +6,13 @@ import {
   buildSvgPath,
   createStroke,
   areStrokesEqual,
-  SELF_AUTHORED_FIXTURES,
   MAX_STROKES,
   MAX_POINTS_PER_STROKE,
   MIN_POINTS_PER_STROKE,
   MAX_TOTAL_POINTS,
   MAX_STROKE_BODY_BYTES,
 } from '../../src/server/characters/index.ts';
+import { SELF_AUTHORED_FIXTURES } from '../../src/server/characters/fixtures.ts';
 
 describe('S6-02: Normalized Stroke Points & Coordinate Bounds', () => {
   const dummyCharId = randomUUID();

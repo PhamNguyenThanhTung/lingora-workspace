@@ -2,12 +2,12 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '../../generated/product-client/index.js';
+import { createCharacter } from '../../src/server/characters/index.ts';
 import {
-  createCharacter,
   mapVocabularyCharacters,
   getVocabularyCharacters,
   getVocabularyCharactersScoped,
-} from '../../src/server/characters/index.ts';
+} from '../../src/server/characters/vocabulary.ts';
 
 export function validateTestDatabaseUrl(env = process.env) {
   const url = env.SLICE11_TEST_DATABASE_URL;

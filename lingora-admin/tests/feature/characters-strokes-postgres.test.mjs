@@ -9,9 +9,8 @@ import {
   getCharacterStrokeData,
   getCharacterStrokeDataByGlyph,
   getCharacterWithStrokes,
-  seedSelfAuthoredFixtures,
-  SELF_AUTHORED_FIXTURES,
 } from '../../src/server/characters/index.ts';
+import { seedSelfAuthoredFixtures, SELF_AUTHORED_FIXTURES } from '../../src/server/characters/fixtures.ts';
 
 export function validateTestDatabaseUrl(env = process.env) {
   const url = env.SLICE11_TEST_DATABASE_URL;
