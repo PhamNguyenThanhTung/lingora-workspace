@@ -39,7 +39,6 @@ const repoRoot = path.resolve(__dirname, '../..');
 const { ownedUrl: databaseUrl } = validateOwnedDatabaseUrl();
 
 // Set SRS signing secret for test environment if not configured
-process.env.LINGORA_SRS_SIGNING_SECRET = process.env.LINGORA_SRS_SIGNING_SECRET || 'a-very-secure-32-byte-secret-for-srs-review-tests';
 
 // 2. Import modules
 const {

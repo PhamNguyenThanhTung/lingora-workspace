@@ -255,7 +255,6 @@ async function run() {
           ...sharedEnv,
           PORT: String(webPort),
           LINGORA_APP_ORIGIN: `http://127.0.0.1:${webPort}`,
-          LINGORA_SRS_SIGNING_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }
@@ -934,32 +933,38 @@ async function run() {
     await page.goto(`http://127.0.0.1:${webPort}/home`);
     await page.waitForSelector('#learnerShell');
     assert.equal(await page.locator('#reviewNavBtn').count(), 0);
-    // /review is only a redirect now: drive the SRS review session through its API.
+    // /review is only a redirect now: drive the SRS review session through the session API.
     await page.goto(`http://127.0.0.1:${webPort}/review`);
     await page.waitForURL('**/home');
-    const started = await srsApi(page, '/api/learner/review/start', {});
-    assert.equal(started.status, 200, JSON.stringify(started.json));
-    assert.equal(started.json.data.done, false);
-    assert.ok(started.json.data.token && started.json.data.card?.canonicalForm, 'first due card is returned with a token');
+    const started = await srsApi(page, '/api/srs/sessions', { limit: 20 });
+    assert.equal(started.status, 201, JSON.stringify(started.json));
+    assert.equal(started.json.data.status, 'ACTIVE');
+    assert.equal(started.json.data.progress.total, 6);
+    assert.ok(started.json.data.currentItem?.canonicalForm, 'first due card is returned');
     assert.ok(!JSON.stringify(started.json).match(/dueAt|stage/), 'the prompt must not leak dueAt or stage');
     console.log('✔ SRS API: first card prompt returned, dueAt/stage hidden');
 
-    // Rate all 6 cards REMEMBERED
+    // Reveal and rate all 6 cards REMEMBERED
+    const sessionId = started.json.data.sessionId;
     let current = started.json.data;
     for (let card = 1; card <= 6; card++) {
-      assert.equal(current.done, false, `card ${card} must be due`);
-      const rated = await srsApi(page, '/api/learner/review/respond', { token: current.token, operationKey: randomUUID(), rating: 'REMEMBERED' });
+      assert.ok(current.currentItem, `card ${card} must be due`);
+      const cardId = current.currentItem.cardId;
+      const revealed = await srsApi(page, `/api/srs/sessions/${sessionId}/reveal`, { cardId });
+      assert.equal(revealed.status, 200, JSON.stringify(revealed.json));
+      const rated = await srsApi(page, `/api/srs/sessions/${sessionId}/reviews`, { operationKey: randomUUID(), rating: 'REMEMBERED', cardId });
       assert.equal(rated.status, 200, JSON.stringify(rated.json));
       assert.equal(rated.json.data.recordedRating, 'REMEMBERED');
       current = rated.json.data;
     }
-    assert.equal(current.done, true, 'review session completes after 6 cards');
+    assert.equal(current.status, 'COMPLETED', 'review session completes after 6 cards');
+    assert.equal(current.currentItem, null);
     console.log('✔ SRS API: review session completed');
 
     // Starting again proves zero cards are due
-    const again = await srsApi(page, '/api/learner/review/start', {});
-    assert.equal(again.status, 200);
-    assert.equal(again.json.data.done, true, 'After review, no cards are due');
+    const again = await srsApi(page, '/api/srs/sessions', { limit: 20 });
+    assert.equal(again.status, 201, JSON.stringify(again.json));
+    assert.equal(again.json.data.progress.total, 0, 'After review, no cards are due');
 
     // Verify DB schedule progression
     const updatedCardsDbRes = await pgClient.query(`
@@ -1076,9 +1081,9 @@ async function run() {
     // Learner 2 has no due cards
     await page2.goto(`http://127.0.0.1:${webPort}/home`);
     await page2.waitForSelector('#learnerShell');
-    const l2Review = await srsApi(page2, '/api/learner/review/start', {});
-    assert.equal(l2Review.status, 200);
-    assert.equal(l2Review.json.data.done, true, 'Learner 2 must have 0 cards due');
+    const l2Review = await srsApi(page2, '/api/srs/sessions', { limit: 20 });
+    assert.equal(l2Review.status, 201, JSON.stringify(l2Review.json));
+    assert.equal(l2Review.json.data.progress.total, 0, 'Learner 2 must have 0 cards due');
 
     // Learner 2 visits Learner 1 context /learn/[context1Id]: access rejected in UI and API
     await page2.goto(`http://127.0.0.1:${webPort}/learn/${CONTEXT1_ID}`);
@@ -1110,8 +1115,8 @@ async function run() {
     await anonPage.goto(`http://127.0.0.1:${webPort}/review`);
     assert.ok(anonPage.url().includes('/login'), `Anonymous /review must redirect to /login, got ${anonPage.url()}`);
 
-    // Anonymous fetch to /api/learner/review/start returns 401 UNAUTHENTICATED
-    const anonStartRes = await fetch(`http://127.0.0.1:${webPort}/api/learner/review/start`, {
+    // Anonymous fetch to /api/srs/sessions returns 401 UNAUTHENTICATED
+    const anonStartRes = await fetch(`http://127.0.0.1:${webPort}/api/srs/sessions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1119,7 +1124,7 @@ async function run() {
       },
       body: JSON.stringify({}),
     });
-    assert.equal(anonStartRes.status, 401, 'Anonymous /api/learner/review/start must return 401');
+    assert.equal(anonStartRes.status, 401, 'Anonymous /api/srs/sessions must return 401');
     assert.equal(anonStartRes.headers.get('Cache-Control'), 'no-store, private');
 
     // Anonymous fetch to /api/learner/context returns 401 UNAUTHENTICATED

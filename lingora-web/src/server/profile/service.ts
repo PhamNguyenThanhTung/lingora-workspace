@@ -6,7 +6,7 @@ import { ContextServiceError } from '../context/dto.ts';
 import { getGamificationOverview } from '../gamification/service.ts';
 import { ACHIEVEMENTS } from '../gamification/metadata.ts';
 import { normalizeStoredTimezone } from '../context/timezone.ts';
-import { getDbTime } from '../srs/service.ts';
+import { getDbTime } from '../srs/clock.ts';
 import { profilePatchSchema, type LearnerProfileDto, type LearnerProfilePatchDto } from './dto.ts';
 
 export async function loadLearnerProfile(cookieStore?: CookieAdapter, options?: LoadLearnerContextOptions) {

@@ -18,7 +18,7 @@ import {
   revision1Id,
 } from './harness/learner-fixture.mjs';
 import { finalizePracticeAttempt } from '../../src/server/lessons/practice-service.ts';
-import { respondSrsReview, createSrsToken } from '../../src/server/srs/index.ts';
+import { reviewSrsCardForTest } from './harness/srs-review-helper.mjs';
 import {
   getLearnerStreak,
   getTotalXp,
@@ -34,7 +34,6 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
   let db;
 
   beforeEach(() => {
-    process.env.LINGORA_SRS_SIGNING_SECRET = 'test-srs-hmac-secret-at-least-32-chars-long-very-secure';
     state = {
       account: account(),
       contexts: [contextRow()],
@@ -243,13 +242,14 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
     assert.ok(!achCodes.includes('FIRST_LESSON'), 'FIRST_LESSON must not be re-awarded');
   });
 
-  test('respondSrsReview: SCHEDULE awards +1 XP, and reaches REVIEW_10 quest after 10 reviews', async () => {
+  test('SRS review commit: SCHEDULE awards +1 XP, and reaches REVIEW_10 quest after 10 reviews', async () => {
     for (let i = 1; i <= 9; i++) {
       const cardId = randomUUID();
       state.srsCards.push({
         id: cardId,
         learnerId,
         vocabularyId: `vocab-${i}`,
+        vocabulary: { canonicalForm: `word-${i}`, meaningLabels: { vi: `Nghĩa ${i}` } },
         stage: 1,
         dueAt: new Date(Date.now() - 3600000),
         lastReviewedAt: null,
@@ -261,20 +261,8 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
         rowVersion: 1n,
       });
 
-      const tok = createSrsToken({
-        learnerId,
-        cardId,
-        expectedRowVersion: '1',
-        sessionKey: randomUUID(),
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      });
-
-      const res = await respondSrsReview(
-        learnerId,
-        { token: tok, operationKey: randomUUID(), rating: 'REMEMBERED' },
-        db
-      );
-      assert.equal(res.recordedRating, 'REMEMBERED');
+      const res = await reviewSrsCardForTest(db, learnerId, cardId, 'REMEMBERED');
+      assert.equal(res.rating, 'REMEMBERED');
     }
 
     assert.equal(state.xpEvents.filter(e => e.eventType === 'SRS_REVIEW').length, 9);
@@ -286,6 +274,7 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
       id: card10Id,
       learnerId,
       vocabularyId: 'vocab-10',
+      vocabulary: { canonicalForm: 'word-10', meaningLabels: { vi: 'Nghĩa 10' } },
       stage: 1,
       dueAt: new Date(Date.now() - 3600000),
       lastReviewedAt: null,
@@ -297,22 +286,11 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
       rowVersion: 1n,
     });
 
-    const tok10 = createSrsToken({
-      learnerId,
-      cardId: card10Id,
-      expectedRowVersion: '1',
-      sessionKey: randomUUID(),
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    });
-
-    const res10 = await respondSrsReview(
-      learnerId,
-      { token: tok10, operationKey: randomUUID(), rating: 'REMEMBERED' },
-      db
-    );
-    assert.equal(res10.recordedRating, 'REMEMBERED');
+    const res10 = await reviewSrsCardForTest(db, learnerId, card10Id, 'REMEMBERED');
+    assert.equal(res10.rating, 'REMEMBERED');
 
     assert.equal(state.xpEvents.filter(e => e.eventType === 'SRS_REVIEW').length, 10);
+    assert.equal(state.srsMemoryStates.length, 10, 'Each review must update memory state through the v2 session service');
     const questEvents = state.xpEvents.filter(e => e.eventType === 'DAILY_QUEST');
     assert.equal(questEvents.length, 1);
     assert.equal(questEvents[0].xp, 10);
@@ -615,20 +593,8 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
       },
     });
 
-    const tok = createSrsToken({
-      learnerId,
-      cardId: card100Id,
-      expectedRowVersion: '1',
-      sessionKey: randomUUID(),
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    });
-
-    const res = await respondSrsReview(
-      learnerId,
-      { token: tok, operationKey: randomUUID(), rating: 'REMEMBERED' },
-      db
-    );
-    assert.equal(res.recordedRating, 'REMEMBERED');
+    const res = await reviewSrsCardForTest(db, learnerId, card100Id, 'REMEMBERED');
+    assert.equal(res.rating, 'REMEMBERED');
 
     const words100Ach = state.learnerAchievements.find(a => a.achievementCode === 'WORDS_100');
     assert.ok(words100Ach, '100th distinct vocab review must award WORDS_100');

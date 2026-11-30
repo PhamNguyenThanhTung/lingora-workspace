@@ -189,7 +189,6 @@ async function run() {
       SUPABASE_SERVICE_ROLE_KEY: '',
       SUPABASE_SECRET_KEY: '',
       LINGORA_APP_ORIGIN: webOrigin,
-      LINGORA_SRS_SIGNING_SECRET: 'test-srs-hmac-secret-at-least-32-chars-long-very-secure',
     };
 
     console.log(`Starting lingora-web on port ${webPort}...`);
@@ -428,12 +427,16 @@ async function run() {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       return { status: res.status, json: await res.json() };
     }, [target, payload]);
-    const started = await srsApi('/api/learner/review/start', {});
-    assert.equal(started.status, 200, JSON.stringify(started.json));
-    const reviewed = await srsApi('/api/learner/review/respond', {
-      token: started.json.data.token,
+    const started = await srsApi('/api/srs/sessions', { limit: 20 });
+    assert.equal(started.status, 201, JSON.stringify(started.json));
+    const { sessionId, currentItem } = started.json.data;
+    assert.ok(currentItem, JSON.stringify(started.json));
+    const revealed = await srsApi(`/api/srs/sessions/${sessionId}/reveal`, { cardId: currentItem.cardId });
+    assert.equal(revealed.status, 200, JSON.stringify(revealed.json));
+    const reviewed = await srsApi(`/api/srs/sessions/${sessionId}/reviews`, {
       operationKey: crypto.randomUUID(),
       rating: 'REMEMBERED',
+      cardId: currentItem.cardId,
     });
     assert.equal(reviewed.status, 200, JSON.stringify(reviewed.json));
     await page.goto(webOrigin + '/home');

@@ -18,7 +18,7 @@ import {
 } from './harness/learner-fixture.mjs';
 import { loadLearnerHome, isValidTimezone, normalizeStoredTimezone } from '../../src/server/context/home-loader.ts';
 import { startPracticeAttempt, finalizePracticeAttempt } from '../../src/server/lessons/practice-service.ts';
-import { respondSrsReview, createSrsToken } from '../../src/server/srs/index.ts';
+import { reviewSrsCardForTest } from './harness/srs-review-helper.mjs';
 import {
   computeQualifyingLocalDate,
   getLearnerStreak,
@@ -44,7 +44,6 @@ describe('Home Timezone Semantics, Midnight Boundary & Cross-System Consistency'
   let db;
 
   beforeEach(() => {
-    process.env.LINGORA_SRS_SIGNING_SECRET = 'test-srs-hmac-secret-at-least-32-chars-long-very-secure';
     state = {
       account: account(),
       contexts: [contextRow()],
@@ -391,7 +390,7 @@ describe('Home Timezone Semantics, Midnight Boundary & Cross-System Consistency'
       state.srsCards.push({
         id: cardId,
         learnerId,
-        vocabularyId: state.vocabulary[0].id,
+        vocabularyId: state.vocabularyConcepts[0].id,
         stage: 1,
         intervalDays: 1,
         dueAt: new Date(fixedTime.getTime() - 3600000),
@@ -400,19 +399,8 @@ describe('Home Timezone Semantics, Midnight Boundary & Cross-System Consistency'
         rowVersion: 1n,
         enrollmentSource: 'CORE_LESSON',
       });
-      const tok = createSrsToken({
-        learnerId,
-        cardId,
-        expectedRowVersion: '1',
-        sessionKey: randomUUID(),
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      });
-      const srsRes = await respondSrsReview(
-        learnerId,
-        { token: tok, operationKey: randomUUID(), rating: 'REMEMBERED' },
-        db
-      );
-      assert.equal(srsRes.recordedRating, 'REMEMBERED');
+      const srsRes = await reviewSrsCardForTest(db, learnerId, cardId, 'REMEMBERED');
+      assert.equal(srsRes.rating, 'REMEMBERED');
       const op = state.srsReviewOperations[state.srsReviewOperations.length - 1];
       assert.equal(op.qualifyingLocalDate.toISOString().slice(0, 10), '2026-11-19');
 
@@ -506,7 +494,7 @@ describe('Home Timezone Semantics, Midnight Boundary & Cross-System Consistency'
       state.srsCards.push({
         id: cardId,
         learnerId,
-        vocabularyId: state.vocabulary[0].id,
+        vocabularyId: state.vocabularyConcepts[0].id,
         stage: 1,
         intervalDays: 1,
         dueAt: new Date(Date.now() - 3600000),
@@ -515,15 +503,8 @@ describe('Home Timezone Semantics, Midnight Boundary & Cross-System Consistency'
         rowVersion: 1n,
         enrollmentSource: 'CORE_LESSON',
       });
-      const tok = createSrsToken({
-        learnerId,
-        cardId,
-        expectedRowVersion: '1',
-        sessionKey: randomUUID(),
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      });
       await assert.rejects(
-        () => respondSrsReview(learnerId, { token: tok, operationKey: randomUUID(), rating: 'REMEMBERED' }, db),
+        () => reviewSrsCardForTest(db, learnerId, cardId, 'REMEMBERED'),
         (err) => err instanceof SrsServiceError && err.status === 400 && err.code === 'INVALID_TIMEZONE'
       );
 

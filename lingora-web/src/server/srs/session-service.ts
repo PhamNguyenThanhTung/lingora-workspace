@@ -5,7 +5,7 @@ import { getLearnerPrisma } from '../db/index.ts';
 import { SrsServiceError } from './dto.ts';
 import { calculatePolicyBSchedule } from './scheduler.ts';
 import { evaluateAndAwardSrsGamification } from '../gamification/service.ts';
-import { getDbTime } from './service.ts';
+import { getDbTime } from './clock.ts';
 import { normalizeStoredTimezone } from '../context/timezone.ts';
 import { UUID_REGEX } from '../lessons/dto.ts';
 import { z } from 'zod';

@@ -8,7 +8,7 @@ import { buildLearningPath } from './path-service.ts';
 import { getContextPlanSummary } from './onboarding-service.ts';
 import { getGamificationOverview, getTotalXp, getTotalGems, getRecentAchievement } from '../gamification/service.ts';
 import type { GamificationOverviewDto } from '../gamification/dto.ts';
-import { getDbTime } from '../srs/service.ts';
+import { getDbTime } from '../srs/clock.ts';
 import type { HomeDto, GamificationStatus } from './home-dto.ts';
 
 export interface LoadLearnerHomeOptions extends LoadLearnerContextOptions {

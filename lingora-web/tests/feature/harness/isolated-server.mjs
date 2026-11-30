@@ -439,8 +439,6 @@ export async function startIsolatedServer(port = 3019) {
           '/api/auth/logout': modules.logout.POST,
           '/api/learner/home': modules.homeApi.GET,
           '/api/learner/context': modules.context.GET,
-          '/api/learner/review/start': modules.reviewStartApi.POST,
-          '/api/learner/review/respond': modules.reviewRespondApi.POST,
           '/api/srs/sessions': modules.srsSessionsApi.POST,
         }[url.pathname];
 

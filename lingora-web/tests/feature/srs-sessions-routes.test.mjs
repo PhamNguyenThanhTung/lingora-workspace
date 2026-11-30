@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setLearnerPrismaForTest } from '../../src/server/db/index.ts';
 import { getLearnerCookieName } from '../../src/server/auth/env.ts';
+import { getDbTime, SrsServiceError } from '../../src/server/srs/index.ts';
 import {
   learnerId,
   otherLearnerId,
@@ -99,19 +100,59 @@ after(() => {
 });
 
 describe('S5-03: SRS Sessions API Route Handlers', () => {
-  test('POST /api/srs/sessions rejects foreign origin with 403', async () => {
-    const req = new Request('http://localhost:3000/api/srs/sessions', {
-      method: 'POST',
-      headers: {
-        Origin: 'https://evil.com',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({}),
-    });
-    const res = await sessionsRoute.POST(req);
-    assert.equal(res.status, 403);
-    const body = await res.json();
-    assert.equal(body.error.code, 'FORBIDDEN_ORIGIN');
+  for (const endpoint of ['sessions', 'reviews']) {
+    const invoke = (request) => endpoint === 'sessions'
+      ? sessionsRoute.POST(request)
+      : sessionReviewsRoute.POST(request, { params: Promise.resolve({ sessionId: randomUUID() }) });
+    const url = endpoint === 'sessions'
+      ? 'http://localhost:3000/api/srs/sessions'
+      : `http://localhost:3000/api/srs/sessions/${randomUUID()}/reviews`;
+
+    for (const guard of [
+      { name: 'foreign origin', headers: { Origin: 'https://evil.com' }, status: 403, code: 'FORBIDDEN_ORIGIN' },
+      { name: 'non-JSON content type', headers: { 'Content-Type': 'text/plain' }, status: 415, code: 'UNSUPPORTED_MEDIA_TYPE' },
+      { name: 'malformed JSON', body: '{', status: 400, code: 'VALIDATION_ERROR' },
+      { name: 'extra input fields', status: 400, code: 'VALIDATION_ERROR' },
+      { name: 'teacher account', account: { role: 'TEACHER' }, status: 403, code: 'FORBIDDEN' },
+      { name: 'disabled account', account: { status: 'DISABLED' }, status: 403, code: 'ACCOUNT_INACTIVE' },
+    ]) {
+      test(`${endpoint} rejects ${guard.name} without writing review data`, async () => {
+        Object.assign(state.account, guard.account);
+        const body = endpoint === 'sessions'
+          ? { extra: true }
+          : { cardId: randomUUID(), operationKey: randomUUID(), rating: 'REMEMBERED', extra: true };
+        const response = await invoke(new Request(url, {
+          method: 'POST',
+          headers: { ...authHeaders(), ...guard.headers },
+          body: guard.body ?? JSON.stringify(body),
+        }));
+        assert.equal(response.status, guard.status);
+        assert.equal((await response.json()).error.code, guard.code);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store, private');
+        assert.equal(state.srsReviewSessions.length, 0);
+        assert.equal(state.srsReviewOperations.length, 0);
+      });
+    }
+  }
+
+  test('database clock returns the exact valid DB time', async () => {
+    const time = new Date('2026-11-06T12:00:00.000Z');
+    assert.equal(await getDbTime({ $queryRaw: async () => [{ ts: time }] }), time);
+  });
+
+  test('database clock fails closed when its query is unavailable or rejects', async () => {
+    for (const db of [{}, { $queryRaw: async () => { throw new Error('PRIVATE_DB_FAILURE'); } }]) {
+      await assert.rejects(() => getDbTime(db), (error) =>
+        error instanceof SrsServiceError && error.status === 503 && error.code === 'SERVICE_UNAVAILABLE' &&
+        !error.message.includes('PRIVATE_DB_FAILURE'));
+    }
+  });
+
+  test('database clock rejects empty, malformed and invalid Date results', async () => {
+    for (const rows of [[], {}, null, [{ ts: null }], [{ ts: '2026-11-06' }], [{ ts: new Date(NaN) }]]) {
+      await assert.rejects(() => getDbTime({ $queryRaw: async () => rows }), (error) =>
+        error instanceof SrsServiceError && error.status === 503 && error.code === 'SERVICE_UNAVAILABLE');
+    }
   });
 
   test('POST /api/srs/sessions creates session with due cards and returns current item', async () => {

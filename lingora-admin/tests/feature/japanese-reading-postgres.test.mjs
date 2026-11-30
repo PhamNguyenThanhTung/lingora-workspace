@@ -21,7 +21,6 @@ import {
   publishReview,
 } from '../../src/server/lessons/workflow.ts';
 import { loadLearnerLessonDetail } from '../../../lingora-web/src/server/lessons/service.ts';
-import { startSrsReview } from '../../../lingora-web/src/server/srs/service.ts';
 import {
   createReviewSession,
   revealSessionCurrentItem,
@@ -55,7 +54,6 @@ let enCourseId;
 let enUnitId;
 
 before(async () => {
-  process.env.LINGORA_SRS_SIGNING_SECRET ||= 'test-srs-signing-secret-at-least-32-bytes-long';
   await prisma.$connect();
   setLearnerPrismaForTest(prisma);
   pgClient = new Client({ connectionString: databaseUrl });
@@ -332,11 +330,6 @@ describe('EXT-01: Japanese Reading Fields PostgreSQL End-to-End', () => {
         sourceLessonVocabularyId: detailAfterSave.vocabulary[0].id,
       },
     });
-
-    const srsStart = await startSrsReview(testLearnerId, {}, prisma);
-    assert.equal(srsStart.done, false);
-    assert.equal(srsStart.card?.reading, 'がくせい');
-    assert.equal(srsStart.card?.romanization, 'gakusei');
 
     const session = await createReviewSession(testLearnerId, { contextId: jaContextId }, prisma);
     assert.equal(session.status, 'ACTIVE');

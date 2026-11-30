@@ -10,7 +10,7 @@ import {
   submitPracticeResponse,
   finalizePracticeAttempt,
 } from '../../src/server/lessons/practice-service.ts';
-import { respondSrsReview, createSrsToken } from '../../src/server/srs/index.ts';
+import { createReviewSession, revealSessionCurrentItem, submitSessionReview } from '../../src/server/srs/index.ts';
 import {
   getLearnerStreak,
   getTotalXp, getTotalGems,
@@ -23,7 +23,6 @@ describe('Real PostgreSQL: Sprint 4 Gamification, XP, and Achievements', () => {
   let f;
 
   before(async () => {
-    process.env.LINGORA_SRS_SIGNING_SECRET = 'test-srs-hmac-secret-at-least-32-chars-long-very-secure';
     db = new PrismaClient({ datasourceUrl: validateOwnedDatabaseUrl().ownedUrl });
     f = await createPracticeFixture(db);
     setLearnerPrismaForTest(db);
@@ -169,20 +168,19 @@ describe('Real PostgreSQL: Sprint 4 Gamification, XP, and Achievements', () => {
       data: { dueAt: new Date(Date.now() - 60000) },
     });
 
-    const tok = createSrsToken({
-      learnerId: f.learnerA,
-      cardId: card.id,
-      expectedRowVersion: card.rowVersion.toString(),
-      sessionKey: randomUUID(),
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    });
-
-    const reviewRes = await respondSrsReview(
+    const session = await createReviewSession(f.learnerA, { limit: 5 }, db);
+    await revealSessionCurrentItem(f.learnerA, session.sessionId, { cardId: card.id }, db);
+    const operationKey = randomUUID();
+    await submitSessionReview(
       f.learnerA,
-      { token: tok, operationKey: randomUUID(), rating: 'REMEMBERED' },
+      session.sessionId,
+      { operationKey, cardId: card.id, rating: 'REMEMBERED' },
       db
     );
-    assert.equal(reviewRes.recordedRating, 'REMEMBERED');
+    const reviewRes = await db.srsReviewOperation.findUniqueOrThrow({
+      where: { learnerId_operationKey: { learnerId: f.learnerA, operationKey } },
+    });
+    assert.equal(reviewRes.rating, 'REMEMBERED');
 
     // Verify +1 XP recorded in real PostgreSQL
     const srsXp = await db.xpEvent.findMany({

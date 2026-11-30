@@ -296,7 +296,6 @@ async function run() {
           ...sharedEnv,
           PORT: String(webPort),
           LINGORA_APP_ORIGIN: `http://127.0.0.1:${webPort}`,
-          LINGORA_SRS_SIGNING_SECRET: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }

@@ -174,7 +174,7 @@ Scoped cleanup and independent read-only reconciliation PASS: all six owned Auth
 
 ## Thay đổi SRS cho Learner (2026-11-29)
 
-- Trang `/review` của Learner đã bỏ (chỉ còn `redirect('/home')`). Ôn từ vựng chạy qua API `POST /api/learner/review/start` và `POST /api/learner/review/respond`; ôn viết (Writing SRS) nằm ở mục "Ký tự đến hạn ôn viết" của `/write`.
+- Trang `/review` của Learner đã bỏ (chỉ còn `redirect('/home')`). Ôn từ vựng chạy qua API phiên SRS v2 (`/api/srs/sessions`, `/reveal`, `/reviews`, `/complete`); ôn viết (Writing SRS) nằm ở mục "Ký tự đến hạn ôn viết" của `/write`.
 - `/review` của Admin (hàng đợi duyệt bài) là trang khác và không đổi.
 
 ## CI (2026-11-29)
