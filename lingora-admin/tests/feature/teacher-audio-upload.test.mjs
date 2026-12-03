@@ -13,13 +13,13 @@ const mp3 = () => Uint8Array.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0, 
 const fileOf = (bytes) => ({ size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
 const prismaWith = (found) => ({ lesson: { findFirst: async (args) => { prismaWith.last = args; return found ? { id: lessonId } : null; } } });
 
-function fakeStorage({ error = null } = {}) {
+function fakeStorage({ error = null, publicBase = 'https://proj.supabase.co' } = {}) {
   const calls = [];
   setPrivilegedSupabaseForTest({
     storage: {
       from: (bucket) => ({
         upload: async (path, body, opts) => { calls.push({ bucket, path, body, opts }); return { error }; },
-        getPublicUrl: (path) => ({ data: { publicUrl: `https://proj.supabase.co/storage/v1/object/public/${bucket}/${path}` } }),
+        getPublicUrl: (path) => ({ data: { publicUrl: `${publicBase}/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },
   });
@@ -62,4 +62,30 @@ test('maps storage failure to 502', async () => {
   const res = await uploadTeacherLessonAudio(teacherId, lessonId, fileOf(mp3()), prismaWith(true));
   assert.equal(res.status, 502);
   assert.equal(res.error.code, 'UPLOAD_FAILED');
+});
+
+test('rejects an unusable public URL before uploading, leaving no orphan object', async () => {
+  const calls = fakeStorage({ publicBase: 'http://localhost:54321' });
+  const res = await uploadTeacherLessonAudio(teacherId, lessonId, fileOf(mp3()), prismaWith(true));
+  assert.equal(res.status, 502);
+  assert.equal(res.error.code, 'UPLOAD_FAILED');
+  assert.equal(calls.length, 0);
+});
+
+test('audio route rejects cross-site uploads before authenticating or reading the body', async () => {
+  let cookiesRead = false;
+  mock.module('next/headers.js', { namedExports: { cookies: async () => { cookiesRead = true; return { getAll: () => [] }; } } });
+  const { POST } = await import('../../src/app/api/teacher/lessons/[lessonId]/audio/route.ts');
+  const calls = fakeStorage();
+  const url = `http://admin.lingora.test/api/teacher/lessons/${lessonId}/audio`;
+  for (const headers of [
+    { host: 'admin.lingora.test', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
+    { host: 'admin.lingora.test' },
+  ]) {
+    const res = await POST(new Request(url, { method: 'POST', headers, body: 'x' }), { params: Promise.resolve({ lessonId }) });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error.code, 'FORBIDDEN_ORIGIN');
+  }
+  assert.equal(cookiesRead, false);
+  assert.equal(calls.length, 0);
 });

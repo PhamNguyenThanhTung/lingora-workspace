@@ -80,6 +80,13 @@ export async function uploadTeacherLessonAudio(
 
   const path = `audio/teacher/${lessonId.toLowerCase()}/${randomUUID()}.${kind.ext}`;
   const bucket = storage.storage.from(AUDIO_BUCKET);
+  // getPublicUrl only formats a string, so validate it before uploading: a URL the
+  // lesson content would reject must not leave an unreferenced object in the bucket.
+  const url = bucket.getPublicUrl(path).data.publicUrl;
+  if (!isValidAudioReferenceUrl(url)) {
+    return fail(502, 'UPLOAD_FAILED', 'Kho lưu trữ trả về liên kết không hợp lệ.');
+  }
+
   const { error } = await bucket.upload(path, bytes, {
     contentType: kind.contentType,
     cacheControl: '31536000',
@@ -87,11 +94,6 @@ export async function uploadTeacherLessonAudio(
   });
   if (error) {
     return fail(502, 'UPLOAD_FAILED', 'Không tải được tệp lên kho lưu trữ. Vui lòng thử lại.');
-  }
-
-  const url = bucket.getPublicUrl(path).data.publicUrl;
-  if (!isValidAudioReferenceUrl(url)) {
-    return fail(502, 'UPLOAD_FAILED', 'Kho lưu trữ trả về liên kết không hợp lệ.');
   }
   return { status: 201, data: { url } };
 }

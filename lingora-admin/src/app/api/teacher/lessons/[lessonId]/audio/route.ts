@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers.js';
 import {
   verifyStaffIdentity,
+  validateSameOrigin,
   buildAuthResponseHeaders,
 } from '../../../../../../server/auth/index.ts';
 import { isValidUuid } from '../../../../../../server/lessons/index.ts';
@@ -18,6 +19,12 @@ export async function POST(
 ) {
   const defaultHeaders = { 'Cache-Control': 'no-store, private' };
   const refreshedHeaders = new Headers();
+
+  // multipart/form-data is a CORS-simple request, so without this check a third-party
+  // page could upload into the public media bucket with the teacher's cookies.
+  if (!validateSameOrigin(request)) {
+    return err(403, 'FORBIDDEN_ORIGIN', 'Yêu cầu bị từ chối do nguồn gốc (Origin) không hợp lệ.', defaultHeaders);
+  }
 
   const { lessonId } = await params;
   if (!isValidUuid(lessonId)) {
