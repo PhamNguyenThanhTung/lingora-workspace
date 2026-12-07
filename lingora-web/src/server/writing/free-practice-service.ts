@@ -1,9 +1,12 @@
 import 'server-only';
 import { getLearnerPrisma } from '../db/index.ts';
 import { isValidUuid, LessonServiceError } from '../lessons/dto.ts';
-import { ownedContext } from '../lessons/service.ts';
+import { ownedContext, type Db } from '../lessons/service.ts';
 import type { LearnerStrokeTemplateDto } from '../lessons/character-service.ts';
 import type { WritingSessionDto } from './session-service.ts';
+import type { WritingSession } from '../../../../lingora-admin/generated/product-client/index.js';
+
+type WritingSessionRow = Pick<WritingSession, 'id' | 'learnerId' | 'contextId' | 'characterId' | 'strokeVersion' | 'status' | 'startedAt' | 'rowVersion'>;
 
 /**
  * Standalone writing practice ("Luyện viết"): characters of the learner's course language, independent of any lesson.
@@ -39,12 +42,12 @@ function fail(status: number, code: string, message: string): never {
 }
 
 function isUniqueConflict(error: unknown): boolean {
-  return Boolean(error && typeof error === 'object' && 'code' in error && (error as any).code === 'P2002');
+  return Boolean(error && typeof error === 'object' && 'code' in error && (error as { code: unknown }).code === 'P2002');
 }
 
 export async function listFreePracticeCharacters(contextId: string, verifiedUserId: string): Promise<FreePracticeCharacterDto[]> {
   if (!isValidUuid(contextId)) fail(400, 'VALIDATION_ERROR', 'contextId phải là UUID hợp lệ.');
-  const db: any = getLearnerPrisma();
+  const db = getLearnerPrisma();
   const context = await ownedContext(db, contextId.toLowerCase(), verifiedUserId);
 
   const characters = await db.writingCharacter.findMany({
@@ -54,15 +57,15 @@ export async function listFreePracticeCharacters(contextId: string, verifiedUser
   });
   const grouped = await db.writingAttempt.groupBy({
     by: ['characterId'],
-    where: { learnerId: verifiedUserId, characterId: { in: characters.map((c: any) => c.id) } },
+    where: { learnerId: verifiedUserId, characterId: { in: characters.map((c) => c.id) } },
     _count: { _all: true },
     _max: { score: true },
   });
   const stats = new Map<string, { attempts: number; best: number | null }>(
-    grouped.map((g: any) => [g.characterId, { attempts: g._count._all, best: g._max.score ?? null }])
+    grouped.map((g) => [g.characterId, { attempts: g._count._all, best: g._max.score ?? null }] as const)
   );
 
-  return characters.map((c: any) => ({
+  return characters.map((c) => ({
     characterId: c.id,
     glyph: c.glyph,
     scriptType: c.scriptType,
@@ -75,15 +78,17 @@ export async function listFreePracticeCharacters(contextId: string, verifiedUser
   }));
 }
 
-async function loadCharacterWithStrokes(db: any, languageId: string, characterId: string) {
+async function loadCharacterWithStrokes(db: Db, languageId: string, characterId: string) {
   const character = await db.writingCharacter.findFirst({
     where: { id: characterId, languageId },
     include: { strokeData: true },
   });
-  if (!character || !character.strokeData || !Array.isArray(character.strokeData.strokes) || character.strokeData.strokes.length === 0) {
+  const strokeData = character?.strokeData;
+  if (!character || !strokeData || !Array.isArray(strokeData.strokes) || strokeData.strokes.length === 0) {
     fail(404, 'NOT_FOUND', 'Ký tự không tồn tại hoặc chưa có dữ liệu nét viết.');
   }
-  return character;
+  // Stroke JSON shape is validated when content is authored; narrow it here for the DTO.
+  return { ...character, strokeData: { ...strokeData, strokes: strokeData.strokes as unknown as LearnerStrokeTemplateDto[] } };
 }
 
 export async function loadFreePracticeCharacter(
@@ -92,7 +97,7 @@ export async function loadFreePracticeCharacter(
   verifiedUserId: string
 ): Promise<FreePracticeCharacterDetailDto> {
   if (!isValidUuid(contextId) || !isValidUuid(characterId)) fail(400, 'VALIDATION_ERROR', 'contextId và characterId phải là UUID hợp lệ.');
-  const db: any = getLearnerPrisma();
+  const db = getLearnerPrisma();
   const context = await ownedContext(db, contextId.toLowerCase(), verifiedUserId);
   const character = await loadCharacterWithStrokes(db, context.course.languageId, characterId.toLowerCase());
   return {
@@ -104,7 +109,7 @@ export async function loadFreePracticeCharacter(
     primaryReading: character.primaryReading,
     romanization: character.romanization,
     strokeVersion: character.strokeData.version,
-    strokes: (character.strokeData.strokes as any[]).map((s) => ({ index: s.index, path: s.path, points: s.points })),
+    strokes: character.strokeData.strokes.map((s) => ({ index: s.index, path: s.path, points: s.points })),
   };
 }
 
@@ -119,7 +124,7 @@ export async function startFreePracticeSession(input: {
     fail(400, 'VALIDATION_ERROR', 'contextId, characterId và requestId phải là UUID hợp lệ.');
   }
   const cleanOp = operationKey.toLowerCase();
-  const db: any = getLearnerPrisma();
+  const db = getLearnerPrisma();
 
   const run = async (): Promise<WritingSessionDto> => {
     const context = await ownedContext(db, contextId.toLowerCase(), verifiedUserId);
@@ -127,7 +132,7 @@ export async function startFreePracticeSession(input: {
     if (!account || account.role !== 'LEARNER' || account.status !== 'ACTIVE') fail(403, 'ACCOUNT_INACTIVE', 'Tài khoản học viên không hoạt động.');
     const character = await loadCharacterWithStrokes(db, context.course.languageId, characterId.toLowerCase());
 
-    const toDto = (session: any, isReplay: boolean): WritingSessionDto => ({
+    const toDto = (session: WritingSessionRow, isReplay: boolean): WritingSessionDto => ({
       sessionId: session.id,
       learnerId: session.learnerId,
       contextId: session.contextId,
