@@ -198,7 +198,7 @@ async function run() {
       stdio: 'pipe',
     });
     children.push(webProcess);
-    await waitForServer(`${webOrigin}/api/learner/home`);
+    await waitForServer(`${webOrigin}/login`);
     console.log(`✔ lingora-web ready at ${webOrigin}`);
 
     // 4. Launch Chromium & Set Cookie

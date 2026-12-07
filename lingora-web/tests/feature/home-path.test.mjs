@@ -21,8 +21,6 @@ import {
 } from './harness/learner-fixture.mjs';
 import { loadLearnerHome } from '../../src/server/context/home-loader.ts';
 import { buildLearningPath } from '../../src/server/context/path-service.ts';
-import { GET as homeGet } from '../../src/app/api/learner/home/route.ts';
-import { GET as pathGet } from '../../src/app/api/learner/contexts/[contextId]/path/route.ts';
 
 function createMockCookieAdapter(token = 'valid-token') {
   return {
@@ -427,29 +425,5 @@ describe('Sprint 4: S4-01 Home and Learning Path', () => {
     if (res.ok) return;
     assert.equal(res.status, 409);
     assert.equal(res.error.code, 'CONTEXT_INCONSISTENT');
-  });
-
-  test('GET /api/learner/home: route guard rejects unknown query parameters with 400', async () => {
-    const req = new Request('http://localhost:3000/api/learner/home?invalidParam=123');
-    const res = await homeGet(req);
-    assert.equal(res.status, 400);
-    const body = await res.json();
-    assert.equal(body.error.code, 'INVALID_QUERY_PARAMETERS');
-  });
-
-  test('GET /api/learner/contexts/:contextId/path: route guard rejects extra query params with 400', async () => {
-    const req = new Request(`http://localhost:3000/api/learner/contexts/${contextId}/path?foo=bar`);
-    const res = await pathGet(req, { params: Promise.resolve({ contextId }) });
-    assert.equal(res.status, 400);
-    const body = await res.json();
-    assert.equal(body.error.code, 'INVALID_QUERY_PARAMETERS');
-  });
-
-  test('GET /api/learner/contexts/:contextId/path: returns 400 for malformed uuid', async () => {
-    const req = new Request('http://localhost:3000/api/learner/contexts/not-a-uuid/path');
-    const res = await pathGet(req, { params: Promise.resolve({ contextId: 'not-a-uuid' }) });
-    assert.equal(res.status, 400);
-    const body = await res.json();
-    assert.equal(body.error.code, 'VALIDATION_ERROR');
   });
 });

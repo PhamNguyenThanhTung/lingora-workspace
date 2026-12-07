@@ -30,8 +30,6 @@ export async function compileProductionModules() {
     profilePage: 'src/app/profile/page.tsx',
     questsPage: 'src/app/quests/page.tsx',
     sectionsPage: 'src/app/learn/[contextId]/sections/page.tsx',
-    homeApi: 'src/app/api/learner/home/route.ts',
-    pathApi: 'src/app/api/learner/contexts/[contextId]/path/route.ts',
     srsSessionsApi: 'src/app/api/srs/sessions/route.ts',
     srsSessionDetailApi: 'src/app/api/srs/sessions/[sessionId]/route.ts',
     srsSessionRevealApi: 'src/app/api/srs/sessions/[sessionId]/reveal/route.ts',
