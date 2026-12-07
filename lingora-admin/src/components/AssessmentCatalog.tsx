@@ -492,6 +492,9 @@ export function AssessmentCatalog() {
             <h4>Phiên bản #{selectedVersion.versionNo} · {selectedVersion.status}</h4>
             <p>Hash: <code>{selectedVersion.assemblyInputHash}</code></p>
             <p>Hiệu lực: {selectedVersion.isActive ? 'đang áp dụng cho học viên' : 'không áp dụng'}</p>
+            {selectedVersion.status === 'CHANGES_REQUESTED' && <p role="note" style={{ background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: 6, padding: 10 }}>
+              Nội dung phiên bản đã cố định. Hãy rút lại phiên bản này, sửa câu hỏi ở bài học (hoặc chọn câu hỏi khác), rồi lắp phiên bản mới — phiên bản mới sẽ tự vào trạng thái chờ duyệt.
+            </p>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {availableVersionActions(selectedVersion.status).map((action) => <button key={action} type="button" className="btn btn-secondary" disabled={assembling} onClick={() => transitionVersion(selectedVersion, action)}>{VERSION_ACTION_LABELS[action]}</button>)}
             </div>
