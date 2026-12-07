@@ -1,7 +1,7 @@
 # Báo cáo tổng hợp dự án Lingora
 
 Ngày lập: 03/12/2026
-Phạm vi: mã nguồn `lingora-workspace` (nhánh hiện tại, commit `7b96755`), tài liệu trong `docs/` và `plans/`, kết quả rà soát code theo vai trò ngày 03/12/2026.
+Phạm vi: mã nguồn `lingora-workspace` (nhánh hiện tại, commit `7b96755`), tài liệu trong `docs/` và `plans/`, kết quả rà soát code theo vai trò ngày 03/12/2026. Cập nhật 07/12/2026: các lỗi ở mục 10 đã sửa (xem mục 10.3).
 
 ---
 
@@ -247,7 +247,7 @@ Phần này tách rõ cái **đã có trong code** với cái **mới chỉ là 
 | Kiểm tra dữ liệu đầu vào | Zod ở route hoặc service, giới hạn kích thước body | Đạt |
 | Upload file | Nhận diện định dạng từ nội dung file, tên file do server sinh, giới hạn 4 MB | Có file mồ côi khi lỗi, **đã sửa** |
 | Lộ thông tin lỗi | Không trả lỗi Prisma/SQL ra ngoài | Đạt |
-| Nhật ký hoạt động | Bảng `AuditEvent` | Chỉ ghi sự kiện tài khoản (xem mục 11) |
+| Nhật ký hoạt động | Bảng `AuditEvent` | Ngày 03/12 chỉ ghi sự kiện tài khoản; **đã bổ sung ngày 07/12** cho duyệt, xuất bản, xóa của admin |
 
 ## 9. Kiểm thử và đảm bảo chất lượng
 
@@ -287,29 +287,36 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 
 | Mức | Vấn đề | Vị trí |
 |---|---|---|
-| Trung bình | Nhật ký hoạt động không ghi duyệt bài, xuất bản, xóa danh mục | `lingora-admin/src/server/audit/types.ts` |
-| Trung bình | Upload audio đọc cả file vào RAM rồi mới kiểm tra 4 MB; giao diện không báo trước giới hạn | API upload audio, `LessonDraftEditor.tsx` |
-| Trung bình | Phiên bản đề ở "Yêu cầu chỉnh sửa" chỉ còn nút "Rút lại", không nộp lại được | `lingora-admin/src/server/assessments/version-transitions.ts` |
-| Trung bình | Sửa danh mục (khóa học, ngôn ngữ, cấp độ) không chống ghi đè khi hai admin cùng sửa | `lingora-admin/src/server/courses`, `languages`, `levels`… |
-| Trung bình | Mở cùng bài ở hai tab: tab lưu sau nhận 409 và không khôi phục được bản lưu tạm | `LessonDraftEditor.tsx` |
-| Nhỏ | Một số API kiểm tra dữ liệu trước khi kiểm tra đăng nhập | `/api/teachers/[accountId]`, `server/assessments/http.ts` |
 | Nhỏ | Không có `middleware.ts`; khoảng 60 dòng kiểm tra quyền lặp lại ở mỗi route | `lingora-admin/src/app/api/**` |
-| Nhỏ | Mọi lỗi trong API đề kiểm tra đều thành 503 và không ghi log | `server/assessments/http.ts` |
 | Nhỏ | Đổi mật khẩu Supabase nằm trong transaction DB khi kích hoạt giáo viên | `server/teachers/index.ts` |
 | Nhỏ | Tính chuỗi ngày học đọc toàn bộ lịch sử mỗi lần mở trang chủ | `lingora-web/src/server/gamification/service.ts` |
-| Nhỏ | Vài API phía học viên không còn nơi nào gọi tới; `free-practice-service.ts` dùng `any` | `lingora-web/src/app/api/learner/**` |
+| Nhỏ | `free-practice-service.ts` dùng `any` | `lingora-web/src/server/` |
 
-Ghi chú: "mỗi lần lưu tạo một revision mới" là **thiết kế có chủ đích** từ Slice 5 (giữ lịch sử, không mất bản cũ), không phải lỗi. Chỉ phần trải nghiệm khi mở hai tab là cần cải thiện.
+### 10.3. Đã sửa ngày 07/12/2026
+
+| Vấn đề | Cách sửa | Commit |
+|---|---|---|
+| Nhật ký hoạt động không ghi duyệt bài, xuất bản, xóa danh mục | Ghi `AuditEvent` trong cùng transaction với thao tác của admin | `f5aa798` |
+| Phiên bản đề ở "Yêu cầu chỉnh sửa" chỉ còn nút "Rút lại" | Giữ nguyên quy trình (nội dung phiên bản đã khóa), thêm hướng dẫn trên giao diện: rút lại rồi tạo phiên bản mới | `da549c6` |
+| Sửa danh mục không chống ghi đè khi hai admin cùng sửa | Gửi kèm `updatedAt` đã xem; server trả 409 `STALE_VERSION` nếu dữ liệu đã đổi (ngôn ngữ, khung, cấp độ, khóa học, chương) | `49c9cf2` |
+| Upload audio đọc cả file vào RAM rồi mới kiểm tra 4 MB | Kiểm tra `Content-Length` trước khi đọc (411/413); giao diện báo giới hạn trước khi gửi | `abc4f67` |
+| Mở cùng bài ở hai tab: tab lưu sau không khôi phục được bản lưu tạm | Thêm lựa chọn tải bản mới nhất nhưng giữ nội dung đang soạn; cho phép khôi phục bản lưu tạm cũ | `8aefc23` |
+| Một số API kiểm tra dữ liệu trước khi kiểm tra đăng nhập | Xác thực trước, sau đó mới đọc và kiểm tra body | `5426010` |
+| Lỗi trong API đề kiểm tra thành 503 mà không ghi log | Ghi log lỗi trước khi trả 503 | `5426010` |
+| Hai API học viên không còn nơi gọi (`/api/learner/home`, `/api/learner/contexts/[contextId]/path`) | Xoá route và test riêng của chúng; giữ service dùng chung | `9606057` |
+
+Tất cả đều có test. Sau khi sửa: test tính năng admin (25 file) và web (448 test), test component và typecheck đều đạt.
+
+Ghi chú: "mỗi lần lưu tạo một revision mới" là **thiết kế có chủ đích** từ Slice 5 (giữ lịch sử, không mất bản cũ), không phải lỗi. Phần trải nghiệm khi mở hai tab đã được cải thiện ngày 07/12.
 
 ## 11. Hạn chế và rủi ro còn tồn đọng
 
 1. **Chưa kiểm chứng trên production sau các PR mới nhất** (`PUBLIC_NOT_VERIFIED`). Chưa thử trên thiết bị thật, bộ gõ IME hay trình đọc màn hình.
 2. **Một số phần chưa có test tự động riêng.** CI đã chạy test tích hợp PostgreSQL (từ PR #60, gồm cả suite bài kiểm tra) và e2e Playwright (từ PR #63), đều đạt. Tuy vậy, CI chỉ chạy trên database tạm thời, chưa thay cho việc kiểm tra trên production.
 3. **Writing SRS đang tắt trên production.** Cần chủ dự án quyết định mở dần.
-4. **Nhật ký hoạt động chưa đủ để truy vết** các thao tác nội dung của admin.
-5. **DB production chậm** (khoảng 1 giây mỗi truy vấn). Thời gian chờ transaction đã phải nâng lên 30 giây.
-6. **Lịch ôn SRS dùng khoảng cố định** (1, 3, 7, 14, 30 ngày), chưa thích ứng theo từng người học.
-7. **Upload audio không chạy với Supabase local** vì quy tắc link bắt buộc `https` và tên miền thật.
+4. **DB production chậm** (khoảng 1 giây mỗi truy vấn). Thời gian chờ transaction đã phải nâng lên 30 giây.
+5. **Lịch ôn SRS dùng khoảng cố định** (1, 3, 7, 14, 30 ngày), chưa thích ứng theo từng người học.
+6. **Upload audio không chạy với Supabase local** vì quy tắc link bắt buộc `https` và tên miền thật.
 
 ## 12. Hướng phát triển
 
@@ -321,10 +328,9 @@ Các hướng dưới đây được chọn vì **tận dụng được nền m�
 | 2 | **AI sinh bài tập, giáo viên duyệt** | Đã có sẵn quy trình nháp → duyệt → xuất bản; AI chỉ tạo bản nháp, con người vẫn duyệt | Tăng tốc soạn nội dung mà vẫn giữ chất lượng |
 | 3 | **Chấm phát âm** bằng nhận dạng giọng nói | Đã có TTS mẫu (`speech.ts`) và mô hình chấm ở server | Hoàn thiện kỹ năng nói, kỹ năng hiện còn thiếu |
 | 4 | **Bảng phân tích cho giáo viên**: câu hỏi nào học viên hay sai, chữ nào hay viết sai nét | Đã lưu `LessonResponse`, `WritingAttempt` và điểm từng nét | Phản hồi ngược để giáo viên cải thiện bài |
-| 5 | **Hoàn thiện nhật ký hoạt động** cho mọi thao tác admin | Đã có bảng `AuditEvent` và trang xem | Truy vết được ai làm gì, lúc nào |
-| 6 | **Học offline (PWA)** cho phiên ôn tập | Thao tác đã có khóa idempotency, nên gửi lại khi có mạng là an toàn | Học trên đường đi, không cần mạng |
+| 5 | **Học offline (PWA)** cho phiên ôn tập | Thao tác đã có khóa idempotency, nên gửi lại khi có mạng là an toàn | Học trên đường đi, không cần mạng |
 
-Việc ngắn hạn: nghiệm thu public sau các bản cập nhật mới, quyết định mở Writing SRS, bổ sung nhật ký hoạt động cho admin.
+Việc ngắn hạn: nghiệm thu public sau các bản cập nhật mới, quyết định mở Writing SRS.
 
 ## 13. Số liệu dự án
 
@@ -334,7 +340,7 @@ Việc ngắn hạn: nghiệm thu public sau các bản cập nhật mới, quy�
 | Số commit | 303 |
 | Dòng mã TypeScript (`src`) | khoảng 91.400 |
 | Số trang (page) | 19 admin + 14 học viên = 33 |
-| Số API (route) | 46 admin + 43 học viên = 89 |
+| Số API (route) | 46 admin + 40 học viên = 86 (đếm lại ngày 07/12, sau khi xoá 2 API không dùng) |
 | Số model dữ liệu | 49 |
 | Số migration | 26 |
 | Số file test | 128 |
@@ -348,12 +354,11 @@ Lingora đã đi qua đủ ba luồng nghiệp vụ: quản trị, biên soạn 
 
 Điểm khác biệt lớn nhất là **luyện viết chữ chấm từng nét và đưa vào lịch ôn SRS**, cùng với **quy trình biên soạn và kiểm duyệt nội dung có phiên bản**. Phần lớn ứng dụng học ngoại ngữ phổ biến không có cả hai điều này cùng lúc.
 
-Rà soát ngày 03/12 không tìm thấy lỗ hổng nghiêm trọng về quyền truy cập. Hai lỗi có tác động thật (CSRF ở upload audio, file mồ côi) đã được sửa và có test. Việc quan trọng tiếp theo:
+Rà soát ngày 03/12 không tìm thấy lỗ hổng nghiêm trọng về quyền truy cập. Hai lỗi có tác động thật (CSRF ở upload audio, file mồ côi) đã được sửa và có test. Ngày 07/12 đã sửa tiếp các lỗi mức trung bình còn lại, gồm nhật ký hoạt động cho admin (mục 10.3). Việc quan trọng tiếp theo:
 
-1. Bổ sung nhật ký hoạt động cho các thao tác admin.
-2. Thử trên thiết bị thật, bộ gõ IME và trình đọc màn hình.
-3. Nghiệm thu public sau các PR mới nhất.
-4. Bắt đầu một hướng phát triển ở mục 12. Khuyến nghị bắt đầu bằng SRS thích ứng vì chi phí thấp nhất và tác động trực tiếp tới người học.
+1. Thử trên thiết bị thật, bộ gõ IME và trình đọc màn hình.
+2. Nghiệm thu public sau các bản cập nhật mới nhất.
+3. Bắt đầu một hướng phát triển ở mục 12. Khuyến nghị bắt đầu bằng SRS thích ứng vì chi phí thấp nhất và tác động trực tiếp tới người học.
 
 ---
 
