@@ -1,7 +1,7 @@
 # Báo cáo tổng hợp dự án Lingora
 
 Ngày lập: 03/12/2026
-Phạm vi: mã nguồn `lingora-workspace` (nhánh hiện tại, commit `7b96755`), tài liệu trong `docs/` và `plans/`, kết quả rà soát code theo vai trò ngày 03/12/2026. Cập nhật 07/12/2026: các lỗi ở mục 10 đã sửa (xem mục 10.3).
+Phạm vi: mã nguồn `lingora-workspace` (nhánh hiện tại, commit `7b96755`), tài liệu trong `docs/` và `plans/`, kết quả rà soát code theo vai trò ngày 03/12/2026. Cập nhật 07–08/12/2026: các lỗi ở mục 10 đã sửa (xem mục 10.3).
 
 ---
 
@@ -289,7 +289,6 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 |---|---|---|
 | Nhỏ | Không có `middleware.ts`; khoảng 60 dòng kiểm tra quyền lặp lại ở mỗi route | `lingora-admin/src/app/api/**` |
 | Nhỏ | Đổi mật khẩu Supabase nằm trong transaction DB khi kích hoạt giáo viên | `server/teachers/index.ts` |
-| Nhỏ | Tính chuỗi ngày học đọc toàn bộ lịch sử mỗi lần mở trang chủ | `lingora-web/src/server/gamification/service.ts` |
 | Nhỏ | `free-practice-service.ts` dùng `any` | `lingora-web/src/server/` |
 
 ### 10.3. Đã sửa ngày 07/12/2026
@@ -304,6 +303,7 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 | Một số API kiểm tra dữ liệu trước khi kiểm tra đăng nhập | Xác thực trước, sau đó mới đọc và kiểm tra body | `5426010` |
 | Lỗi trong API đề kiểm tra thành 503 mà không ghi log | Ghi log lỗi trước khi trả 503 | `5426010` |
 | Hai API học viên không còn nơi gọi (`/api/learner/home`, `/api/learner/contexts/[contextId]/path`) | Xoá route và test riêng của chúng; giữ service dùng chung | `9606057` |
+| Tính chuỗi ngày học tải toàn bộ ngày đã học mỗi lần mở trang chủ | PostgreSQL gom ngày liên tiếp thành từng đoạn chuỗi, server chỉ nhận số đoạn (ngày 08/12) | `ce1f743` |
 
 Tất cả đều có test. Sau khi sửa: test tính năng admin (25 file) và web (448 test), test component và typecheck đều đạt.
 
