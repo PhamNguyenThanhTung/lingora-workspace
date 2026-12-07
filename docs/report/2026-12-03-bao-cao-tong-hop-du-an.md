@@ -288,7 +288,6 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 | Mức | Vấn đề | Vị trí |
 |---|---|---|
 | Nhỏ | Không có `middleware.ts`; khoảng 60 dòng kiểm tra quyền lặp lại ở mỗi route | `lingora-admin/src/app/api/**` |
-| Nhỏ | `free-practice-service.ts` dùng `any` | `lingora-web/src/server/` |
 
 ### 10.3. Đã sửa ngày 07/12/2026
 
@@ -303,6 +302,7 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 | Lỗi trong API đề kiểm tra thành 503 mà không ghi log | Ghi log lỗi trước khi trả 503 | `5426010` |
 | Hai API học viên không còn nơi gọi (`/api/learner/home`, `/api/learner/contexts/[contextId]/path`) | Xoá route và test riêng của chúng; giữ service dùng chung | `9606057` |
 | Tính chuỗi ngày học tải toàn bộ ngày đã học mỗi lần mở trang chủ | PostgreSQL gom ngày liên tiếp thành từng đoạn chuỗi, server chỉ nhận số đoạn (ngày 08/12) | `ce1f743` |
+| `free-practice-service.ts` dùng `any` | Dùng kiểu Prisma thật, không đổi cách chạy (ngày 08/12) | `2ced8bf` |
 
 Tất cả đều có test. Sau khi sửa: test tính năng admin (25 file) và web (448 test), test component và typecheck đều đạt.
 
