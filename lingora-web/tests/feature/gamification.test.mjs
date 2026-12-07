@@ -21,6 +21,7 @@ import { finalizePracticeAttempt } from '../../src/server/lessons/practice-servi
 import { reviewSrsCardForTest } from './harness/srs-review-helper.mjs';
 import {
   getLearnerStreak,
+  summarizeStreak,
   getTotalXp,
   getDailyQuests,
   getDailyProgress,
@@ -332,6 +333,40 @@ describe('Sprint 4: S4-02 & S4-03 Gamification, XP, and Achievements', () => {
     assert.ok(streak.activeDays.includes('2026-11-13'));
     assert.ok(streak.activeDays.includes('2026-11-12'));
     assert.ok(streak.activeDays.includes('2026-11-11'));
+  });
+
+  test('summarizeStreak derives current/longest streak and 28-day calendar from runs', () => {
+    const today = '2026-11-13';
+    // Older 5-day run, a gap, then a 2-day run ending today.
+    const runs = [
+      { start: '2026-11-12', end: '2026-11-13', length: 2 },
+      { start: '2026-10-01', end: '2026-10-05', length: 5 },
+    ];
+    const s1 = summarizeStreak(runs, today);
+    assert.equal(s1.currentStreak, 2);
+    assert.equal(s1.longestStreak, 5);
+    assert.equal(s1.todayCompleted, true);
+    assert.deepEqual(s1.activeDays, ['2026-11-12', '2026-11-13']);
+
+    // Streak still alive when the last active day is yesterday.
+    const s2 = summarizeStreak([{ start: '2026-11-10', end: '2026-11-12', length: 3 }], today);
+    assert.equal(s2.currentStreak, 3);
+    assert.equal(s2.todayCompleted, false);
+
+    // Broken streak: last activity two days ago.
+    const s3 = summarizeStreak([{ start: '2026-11-08', end: '2026-11-11', length: 4 }], today);
+    assert.equal(s3.currentStreak, 0);
+    assert.equal(s3.longestStreak, 4);
+
+    // A run extending past today counts only up to today; calendar is clipped to the window.
+    const s4 = summarizeStreak([{ start: '2026-10-10', end: '2026-11-14', length: 36 }], today);
+    assert.equal(s4.currentStreak, 35);
+    assert.equal(s4.activeDays.length, 28);
+    assert.equal(s4.activeDays[0], '2026-10-17');
+    assert.equal(s4.activeDays[27], today);
+
+    const empty = summarizeStreak([], today);
+    assert.deepEqual([empty.currentStreak, empty.longestStreak, empty.activeDays.length], [0, 0, 0]);
   });
 
   test('H13: daily progress counts distinct lessons completed today, not attempts', async () => {

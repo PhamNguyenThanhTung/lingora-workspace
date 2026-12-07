@@ -56,6 +56,42 @@ export function getDaysAgoCalendarDay(dateStr: string, daysAgo: number): string 
   return date.toISOString().substring(0, 10);
 }
 
+/** A run of consecutive active local days (inclusive), as YYYY-MM-DD strings. */
+export interface StreakRun {
+  start: string;
+  end: string;
+  length: number;
+}
+
+function dayDiff(fromStr: string, toStr: string): number {
+  return Math.round((Date.parse(`${toStr}T00:00:00Z`) - Date.parse(`${fromStr}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Pure: derives the streak DTO from consecutive-day runs, so callers never load every active day. */
+export function summarizeStreak(runs: StreakRun[], todayStr: string): StreakDto {
+  const yesterdayStr = getPreviousCalendarDay(todayStr);
+  const covering = (day: string) => runs.find(r => r.start <= day && day <= r.end);
+
+  const todayRun = covering(todayStr);
+  const yesterdayRun = todayRun ? undefined : covering(yesterdayStr);
+  const currentStreak = todayRun
+    ? dayDiff(todayRun.start, todayStr) + 1
+    : yesterdayRun
+      ? dayDiff(yesterdayRun.start, yesterdayStr) + 1
+      : 0;
+
+  const longestStreak = Math.max(currentStreak, ...runs.map(r => r.length));
+
+  // 28 days calendar: from 27 days ago to today
+  const activeDays: string[] = [];
+  for (let i = 27; i >= 0; i--) {
+    const day = getDaysAgoCalendarDay(todayStr, i);
+    if (covering(day)) activeDays.push(day);
+  }
+
+  return { currentStreak, longestStreak, activeDays, todayCompleted: Boolean(todayRun), today: todayStr };
+}
+
 export async function getLearnerStreak(
   db: Db,
   learnerId: string,
@@ -63,10 +99,11 @@ export async function getLearnerStreak(
   now: Date
 ): Promise<StreakDto> {
   const { localDateStr: todayStr } = computeQualifyingLocalDate(now, timezone);
-  const yesterdayStr = getPreviousCalendarDay(todayStr);
 
-  const rows = await db.$queryRaw<Array<{ active_date: string }>>`
-    SELECT DISTINCT to_char(d, 'YYYY-MM-DD') AS active_date FROM (
+  // Gaps-and-islands: consecutive days share (day - row_number), so the DB returns
+  // one row per streak run instead of one row per active day of the learner's history.
+  const rows = await db.$queryRaw<Array<{ run_start: string; run_end: string; run_length: number }>>`
+    WITH days AS (
       SELECT la.qualifying_local_date AS d
       FROM app.lesson_attempts la
       JOIN app.learning_contexts lc ON lc.id = la.context_id
@@ -79,75 +116,21 @@ export async function getLearnerStreak(
       WHERE learner_id = ${learnerId}::uuid
         AND kind = 'SCHEDULE'
         AND qualifying_local_date IS NOT NULL
-    ) t ORDER BY active_date DESC
+    ), grouped AS (
+      SELECT d, d - (ROW_NUMBER() OVER (ORDER BY d))::int AS grp FROM days
+    )
+    SELECT to_char(MIN(d), 'YYYY-MM-DD') AS run_start,
+           to_char(MAX(d), 'YYYY-MM-DD') AS run_end,
+           COUNT(*)::int AS run_length
+    FROM grouped
+    GROUP BY grp
+    ORDER BY run_end DESC
   `;
-  const activeDateStrings = rows.map(row => row.active_date);
 
-  const activeSet = new Set(activeDateStrings);
-  const todayCompleted = activeSet.has(todayStr);
-
-  let currentStreak = 0;
-  if (todayCompleted) {
-    currentStreak = 1;
-    let checkDay = yesterdayStr;
-    while (activeSet.has(checkDay)) {
-      currentStreak++;
-      checkDay = getPreviousCalendarDay(checkDay);
-    }
-  } else if (activeSet.has(yesterdayStr)) {
-    currentStreak = 1;
-    let checkDay = getPreviousCalendarDay(yesterdayStr);
-    while (activeSet.has(checkDay)) {
-      currentStreak++;
-      checkDay = getPreviousCalendarDay(checkDay);
-    }
-  } else {
-    currentStreak = 0;
-  }
-
-  // Longest streak in history
-  let longestStreak = 0;
-  if (activeDateStrings.length > 0) {
-    const sortedAsc = [...activeDateStrings].sort();
-    let tempStreak = 0;
-    let prevDay: string | null = null;
-    for (const d of sortedAsc) {
-      if (!prevDay) {
-        tempStreak = 1;
-      } else {
-        const expectedNext = getDaysAgoCalendarDay(d, 1);
-        if (prevDay === expectedNext) {
-          tempStreak++;
-        } else {
-          tempStreak = 1;
-        }
-      }
-      prevDay = d;
-      if (tempStreak > longestStreak) {
-        longestStreak = tempStreak;
-      }
-    }
-  }
-  if (currentStreak > longestStreak) {
-    longestStreak = currentStreak;
-  }
-
-  // 28 days calendar: from 27 days ago to today
-  const activeDays: string[] = [];
-  for (let i = 27; i >= 0; i--) {
-    const day = getDaysAgoCalendarDay(todayStr, i);
-    if (activeSet.has(day)) {
-      activeDays.push(day);
-    }
-  }
-
-  return {
-    currentStreak,
-    longestStreak,
-    activeDays,
-    todayCompleted,
-    today: todayStr,
-  };
+  return summarizeStreak(
+    rows.map(row => ({ start: row.run_start, end: row.run_end, length: Number(row.run_length) })),
+    todayStr,
+  );
 }
 
 export async function getTotalXp(db: Db, learnerId: string): Promise<number> {

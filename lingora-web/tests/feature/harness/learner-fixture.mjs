@@ -1152,7 +1152,7 @@ export function fixtureDb(state) {
         }
         return [{ lesson_count: lessonCount, review_count: reviewCount }];
       }
-      if (sql.includes('active_date')) {
+      if (sql.includes('run_start')) {
         const targetLearnerId = values[0];
         const dateSet = new Set();
         for (const a of state.attempts) {
@@ -1170,8 +1170,14 @@ export function fixtureDb(state) {
             dateSet.add(dStr);
           }
         }
-        const sorted = Array.from(dateSet).sort().reverse();
-        return sorted.map(d => ({ active_date: d }));
+        const runs = [];
+        for (const d of Array.from(dateSet).sort()) {
+          const last = runs[runs.length - 1];
+          const prev = new Date(`${d}T00:00:00Z`); prev.setUTCDate(prev.getUTCDate() - 1);
+          if (last && last.run_end === prev.toISOString().substring(0, 10)) { last.run_end = d; last.run_length++; }
+          else runs.push({ run_start: d, run_end: d, run_length: 1 });
+        }
+        return runs.reverse();
       }
       if (sql.includes('total_xp')) {
         const targetLearnerId = values[0];

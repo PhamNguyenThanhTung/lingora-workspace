@@ -196,6 +196,42 @@ describe('Real PostgreSQL: Sprint 4 Gamification, XP, and Achievements', () => {
     });
   });
 
+  test('Real PostgreSQL: streak SQL groups consecutive days into runs across lessons and reviews', async () => {
+    // Clone learnerA's real SCHEDULE review onto past local dates: runs 2025-01-01..03 and 2025-01-05..09.
+    const days = ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-05', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09'];
+    for (const day of days) {
+      await db.$executeRaw`
+        INSERT INTO app.srs_review_operations
+          (card_id, learner_id, operation_key, kind, rating, skill, scheduler_version, session_key,
+           prior_stage, prior_due_at, next_stage, prior_state, next_state, next_due_at, reviewed_at,
+           qualifying_local_date, input_hash, session_response, scheduler_log)
+        SELECT card_id, learner_id, gen_random_uuid(), kind, rating, skill, scheduler_version, gen_random_uuid(),
+               prior_stage, prior_due_at, next_stage, prior_state, next_state, next_due_at, reviewed_at,
+               ${day}::date, input_hash, session_response, scheduler_log
+        FROM app.srs_review_operations
+        WHERE learner_id = ${f.learnerA}::uuid AND kind = 'SCHEDULE'
+        LIMIT 1`;
+    }
+
+    const onLastDay = await getLearnerStreak(db, f.learnerA, 'Asia/Ho_Chi_Minh', new Date('2025-01-09T05:00:00Z'));
+    assert.equal(onLastDay.currentStreak, 5);
+    assert.equal(onLastDay.todayCompleted, true);
+    assert.equal(onLastDay.longestStreak, 5);
+    assert.deepEqual(onLastDay.activeDays, days);
+
+    const dayAfter = await getLearnerStreak(db, f.learnerA, 'Asia/Ho_Chi_Minh', new Date('2025-01-10T05:00:00Z'));
+    assert.equal(dayAfter.currentStreak, 5);
+    assert.equal(dayAfter.todayCompleted, false);
+
+    const inGap = await getLearnerStreak(db, f.learnerA, 'Asia/Ho_Chi_Minh', new Date('2025-01-04T05:00:00Z'));
+    assert.equal(inGap.currentStreak, 3);
+    assert.equal(inGap.todayCompleted, false);
+
+    const broken = await getLearnerStreak(db, f.learnerA, 'Asia/Ho_Chi_Minh', new Date('2025-01-12T05:00:00Z'));
+    assert.equal(broken.currentStreak, 0);
+    assert.equal(broken.longestStreak, 5);
+  });
+
   test('Real PostgreSQL: Midnight boundary calculation across timezones (Asia/Ho_Chi_Minh and America/New_York)', () => {
     // 2026-11-13 16:59:59 UTC -> Asia/Ho_Chi_Minh (+7) = 23:59:59 on Nov 13
     const beforeMidnightUtc = new Date('2026-11-13T16:59:59.000Z');
