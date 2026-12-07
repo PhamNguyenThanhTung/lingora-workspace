@@ -288,7 +288,6 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 | Mức | Vấn đề | Vị trí |
 |---|---|---|
 | Nhỏ | Không có `middleware.ts`; khoảng 60 dòng kiểm tra quyền lặp lại ở mỗi route | `lingora-admin/src/app/api/**` |
-| Nhỏ | Đổi mật khẩu Supabase nằm trong transaction DB khi kích hoạt giáo viên | `server/teachers/index.ts` |
 | Nhỏ | `free-practice-service.ts` dùng `any` | `lingora-web/src/server/` |
 
 ### 10.3. Đã sửa ngày 07/12/2026
@@ -308,6 +307,8 @@ Ba luồng admin, giáo viên và học viên được rà soát song song bằn
 Tất cả đều có test. Sau khi sửa: test tính năng admin (25 file) và web (448 test), test component và typecheck đều đạt.
 
 Ghi chú: "mỗi lần lưu tạo một revision mới" là **thiết kế có chủ đích** từ Slice 5 (giữ lịch sử, không mất bản cũ), không phải lỗi. Phần trải nghiệm khi mở hai tab đã được cải thiện ngày 07/12.
+
+Ghi chú: việc gọi Supabase đặt mật khẩu bên trong transaction khi kích hoạt giáo viên (`lingora-admin/src/server/teachers/index.ts`) cũng là **thiết kế có chủ đích**, không phải lỗi như rà soát 03/12 ghi nhận. Transaction khóa dòng tài khoản (`FOR UPDATE`) để mật khẩu chỉ được đặt một lần và không bao giờ bị đổi sau khi tài khoản đã `ACTIVE`, kể cả khi có hai yêu cầu kích hoạt cùng lúc. Test `two simultaneous first-use requests change password once, never after ACTIVE` kiểm tra đúng điều này.
 
 ## 11. Hạn chế và rủi ro còn tồn đọng
 
