@@ -70,6 +70,18 @@ test('REVISION_CONFLICT blocks repeated saves until authoritative content reload
  await page.locator('#btnReloadLessonToken').click();await page.waitForFunction(()=>!document.querySelector('#btnSaveDraft').disabled);
  assert.equal(calls.at(-1).method,'GET');assert.equal(await page.locator('#exerciseRow-0').count(),0);assert.equal(await page.locator('#vocabTerm-0').count(),0);
 }));
+test('REVISION_CONFLICT keep-local adopts the latest token and saves the typed content over the other tab',async()=>withSeed(
+ exercise('MCQ',{correctOptionId:'a'},{options:[{id:'a',text:'A'},{id:'b',text:'B'}]}),async({page,calls,setRespond,dto})=>{
+ await page.locator('#inputDraftTitleVi').fill('Nội dung tab thứ hai');
+ setRespond(route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:{code:'STALE_LESSON',message:'Changed in another tab'}})}));
+ await page.locator('#btnSaveDraft').click();await page.locator('#btnKeepLocalDraft').waitFor();
+ setRespond(route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data:{...dto,rowVersion:'12',currentDraft:{...dto.currentDraft,title:{vi:'Tab thứ nhất đã lưu'}}}})}));
+ await page.locator('#btnKeepLocalDraft').click();await page.waitForFunction(()=>!document.querySelector('#btnSaveDraft').disabled);
+ assert.equal(calls.at(-1).method,'GET');assert.equal(await page.locator('#inputDraftTitleVi').inputValue(),'Nội dung tab thứ hai');
+ setRespond(route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data:{...dto,rowVersion:'13'}})}));
+ await page.locator('#btnSaveDraft').click();await page.locator('#draftSaveSuccess').waitFor();
+ assert.equal(calls.at(-1).method,'PATCH');assert.equal(calls.at(-1).body.expectedRowVersion,'12');assert.equal(calls.at(-1).body.title.vi,'Nội dung tab thứ hai');
+}));
 test('Pending child save locks edits/navigation and suppresses synchronous duplicate submissions',async()=>withSeed(
  exercise('MCQ',{correctOptionId:'a'},{options:[{id:'a',text:'A'},{id:'b',text:'B'}]}),async({page,calls,setRespond,dto})=>{
  let release;const held=new Promise(resolve=>{release=resolve;});setRespond(async route=>{await held;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({data:dto})});});
@@ -144,3 +156,28 @@ test('Studio saves rich-text links that use an allowed relative path', async () 
     )));
   },
 ));
+
+test('Backup made on an older version can still be restored after an explicit warning', async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto('http://127.0.0.1:3022/?state=page-teacher-draft-wire');
+    await page.locator('#lessonDraftForm').waitFor();
+    await page.evaluate(() => {
+      const { initialLesson, account } = window.__PAGE_PROPS__;
+      localStorage.setItem(`lingora_draft_backup_${account.id}_${initialLesson.id}`, JSON.stringify({
+        titleVi: 'Soạn trên phiên bản cũ',
+        timestamp: Date.now(),
+        baseRowVersion: 'older',
+        baseRevisionId: initialLesson.highestRevision?.id ?? null,
+      }));
+    });
+    await page.reload();
+    await page.locator('#backupRestoreBanner').getByRole('alert').waitFor();
+    assert.equal(await page.locator('#btnRestoreBackup').innerText(), 'Vẫn khôi phục');
+    await page.locator('#btnRestoreBackup').click();
+    assert.equal(await page.locator('#inputDraftTitleVi').inputValue(), 'Soạn trên phiên bản cũ');
+  } finally {
+    await context.close();
+  }
+});

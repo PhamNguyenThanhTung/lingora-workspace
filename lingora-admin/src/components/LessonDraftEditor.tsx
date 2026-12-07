@@ -659,6 +659,8 @@ export function LessonDraftEditor({
   }
 
   const backupStorageKey = `lingora_draft_backup_${account.id}_${lesson.id}`;
+  // Timestamp of the backup this tab last wrote; another tab editing the same lesson shares the key.
+  const lastBackupTimestampRef = useRef<number | null>(null);
   const backupMatchesCurrentRevision = Boolean(
     availableBackup &&
     availableBackup.data.baseRowVersion === lesson.rowVersion &&
@@ -746,6 +748,7 @@ export function LessonDraftEditor({
           changeSummary,
         };
         window.localStorage.setItem(backupStorageKey, JSON.stringify(backupData));
+        lastBackupTimestampRef.current = backupData.timestamp;
       } catch {
         // LocalStorage quota or access error
       }
@@ -755,7 +758,7 @@ export function LessonDraftEditor({
   }, [backupStorageKey, lesson.id, lesson.rowVersion, lesson.highestRevision?.id, previewOnly, editorActuallyEditable, isDirty, useV1Studio, titleVi, titleEn, blocks, paragraphs, exercises, vocabulary, changeSummary]);
 
   const handleRestoreBackup = () => {
-    if (!availableBackup?.data || !backupMatchesCurrentRevision) return;
+    if (!availableBackup?.data) return;
     const { data } = availableBackup;
 
     let restoredBlocks: TeacherLessonDetailDto['blocks'];
@@ -795,8 +798,24 @@ export function LessonDraftEditor({
     if (Array.isArray(data.exercises)) setExercises(data.exercises);
     if (Array.isArray(data.vocabulary)) setVocabulary(data.vocabulary);
     if (typeof data.changeSummary === 'string') setChangeSummary(data.changeSummary);
+    // The restored backup now belongs to this tab, so a successful save may clear it.
+    lastBackupTimestampRef.current = typeof data.timestamp === 'number' ? data.timestamp : null;
     setAvailableBackup(null);
     setSuccessMessage('Đã khôi phục dữ liệu từ bản sao lưu cục bộ.');
+  };
+
+  const clearOwnBackup = () => {
+    try {
+      const raw = window.localStorage.getItem(backupStorageKey);
+      const stored = raw ? JSON.parse(raw) : null;
+      if (!stored || stored.timestamp === lastBackupTimestampRef.current) {
+        window.localStorage.removeItem(backupStorageKey);
+      }
+    } catch {
+      // Browser storage can be unavailable or hold corrupted data.
+    }
+    lastBackupTimestampRef.current = null;
+    setAvailableBackup(null);
   };
 
   const handleDiscardBackup = () => {
@@ -981,7 +1000,9 @@ export function LessonDraftEditor({
     }
   };
 
-  const handleReloadLatestToken = async () => {
+  // keepLocal=true only adopts the server's latest version token and keeps what the teacher typed,
+  // so a save from a second tab can deliberately replace the other tab's change instead of losing its own.
+  const handleReloadLatestToken = async (keepLocal = false) => {
     if (previewOnly || isPendingRef.current) return;
     isPendingRef.current = true;
     setIsReloading(true);
@@ -1003,11 +1024,18 @@ export function LessonDraftEditor({
       const data = await res.json();
       const updatedLesson: TeacherLessonDetailDto = data.data;
 
-      reconcile(updatedLesson);
+      if (keepLocal) {
+        if (!updatedLesson || updatedLesson.id !== lesson.id) throw new Error('Invalid lesson response');
+        setLesson(updatedLesson);
+      } else {
+        reconcile(updatedLesson);
+      }
       setIsStaleConflict(false);
       setGeneralError(null);
       setIsReloading(false);
-      setSuccessMessage('Đã tải nội dung mới nhất. Hãy kiểm tra và chỉnh sửa trước khi lưu.');
+      setSuccessMessage(keepLocal
+        ? 'Đã cập nhật phiên bản mới nhất nhưng giữ nguyên nội dung bạn đang soạn. Khi bấm Lưu, nội dung này sẽ thay thế thay đổi từ phiên làm việc khác.'
+        : 'Đã tải nội dung mới nhất. Hãy kiểm tra và chỉnh sửa trước khi lưu.');
     } catch {
       setGeneralError('Lỗi kết nối khi đồng bộ phiên bản mới nhất.');
       setIsReloading(false);
@@ -1733,8 +1761,8 @@ export function LessonDraftEditor({
       setIsPending(false);
       isPendingRef.current = false;
 
-      // Clear local backup on successful server save
-      handleDiscardBackup();
+      // Clear this tab's backup on successful server save, but keep one another tab wrote since.
+      clearOwnBackup();
       void fetchComments();
 
       const newRevNo = updated.highestRevision?.revisionNo || 1;
@@ -1984,11 +2012,23 @@ export function LessonDraftEditor({
               type="button"
               className="btn btn-secondary"
               id="btnReloadLessonToken"
-              onClick={handleReloadLatestToken}
+              onClick={() => handleReloadLatestToken(false)}
               disabled={isReloading || isPending}
               style={{ fontSize: '13px', padding: '6px 12px' }}
             >
               {isReloading ? 'Đang tải lại...' : 'Tải nội dung mới nhất (thay nội dung đang soạn)'}
+            </button>
+          )}
+          {isStaleConflict && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              id="btnKeepLocalDraft"
+              onClick={() => handleReloadLatestToken(true)}
+              disabled={isReloading || isPending}
+              style={{ fontSize: '13px', padding: '6px 12px', marginLeft: '8px' }}
+            >
+              Giữ nội dung đang soạn (lưu sẽ ghi đè phiên khác)
             </button>
           )}
         </div>
@@ -2021,22 +2061,20 @@ export function LessonDraftEditor({
             </div>
             {!backupMatchesCurrentRevision && (
               <div role="alert" style={{ color: '#b91c1c', fontSize: '13px', marginTop: '6px' }}>
-                Bản sao lưu thuộc phiên bản cũ hoặc không có thông tin phiên bản nên không thể tự khôi phục lên bản hiện tại.
+                Bản sao lưu được soạn trên phiên bản cũ hơn bản trên máy chủ. Nếu khôi phục rồi bấm Lưu, nội dung này sẽ thay thế các thay đổi mới hơn.
               </div>
             )}
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            {backupMatchesCurrentRevision && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                id="btnRestoreBackup"
-                onClick={handleRestoreBackup}
-                style={{ fontSize: '13px', padding: '6px 14px' }}
-              >
-                Khôi phục nội dung
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              id="btnRestoreBackup"
+              onClick={handleRestoreBackup}
+              style={{ fontSize: '13px', padding: '6px 14px' }}
+            >
+              {backupMatchesCurrentRevision ? 'Khôi phục nội dung' : 'Vẫn khôi phục'}
+            </button>
             <button
               type="button"
               className="btn btn-secondary"
