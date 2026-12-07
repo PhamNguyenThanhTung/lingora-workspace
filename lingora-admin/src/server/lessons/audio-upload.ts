@@ -4,9 +4,10 @@ import { getPrivilegedSupabaseClient } from '../auth/privileged.ts';
 import { isValidAudioReferenceUrl } from './vocabulary-candidates.ts';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
+import { AUDIO_TOO_LARGE_MESSAGE, MAX_AUDIO_BYTES } from './audio-limits.ts';
+
+export { MAX_AUDIO_BYTES };
 export const AUDIO_BUCKET = 'lingora-media';
-/** Vercel serverless request bodies are capped at 4.5 MB, so stay below that. */
-export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 
 export type AudioKind = { ext: 'mp3' | 'wav' | 'ogg'; contentType: string };
 
@@ -48,7 +49,7 @@ export async function uploadTeacherLessonAudio(
     return fail(400, 'EMPTY_FILE', 'Tệp âm thanh trống.');
   }
   if (file.size > MAX_AUDIO_BYTES) {
-    return fail(413, 'FILE_TOO_LARGE', 'Tệp âm thanh vượt quá 4 MB. Hãy nén hoặc cắt ngắn rồi thử lại.');
+    return fail(413, 'FILE_TOO_LARGE', AUDIO_TOO_LARGE_MESSAGE);
   }
 
   const prisma = prismaClient || getProductPrisma();

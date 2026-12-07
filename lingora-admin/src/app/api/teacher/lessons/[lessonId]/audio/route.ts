@@ -6,6 +6,7 @@ import {
 } from '../../../../../../server/auth/index.ts';
 import { isValidUuid } from '../../../../../../server/lessons/index.ts';
 import { uploadTeacherLessonAudio } from '../../../../../../server/lessons/audio-upload.ts';
+import { AUDIO_TOO_LARGE_MESSAGE, MAX_AUDIO_REQUEST_BYTES } from '../../../../../../server/lessons/audio-limits.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,16 @@ export async function POST(
   }
   if (authResult.account.status !== 'ACTIVE') {
     return err(403, 'ACCOUNT_INACTIVE', 'Tài khoản đang chờ duyệt hoặc đã bị vô hiệu hóa.', responseHeaders);
+  }
+
+  // formData() buffers the whole body, so reject oversize uploads from the declared length first.
+  // Browsers always send Content-Length for a FormData body; a missing one is refused rather than buffered.
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (!Number.isFinite(declaredLength) || declaredLength <= 0) {
+    return err(411, 'LENGTH_REQUIRED', 'Yêu cầu tải lên phải có độ dài nội dung (Content-Length).', responseHeaders);
+  }
+  if (declaredLength > MAX_AUDIO_REQUEST_BYTES) {
+    return err(413, 'FILE_TOO_LARGE', AUDIO_TOO_LARGE_MESSAGE, responseHeaders);
   }
 
   let file: FormDataEntryValue | null = null;

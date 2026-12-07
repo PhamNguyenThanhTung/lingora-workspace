@@ -29,6 +29,7 @@ import { StudioLayout, StudioPreview } from './lesson-studio';
 import { generateBlockKey } from './lesson-studio/block-operations';
 import { studioCss } from './lesson-studio/studio-styles';
 import { AudioPreviewPlayer } from './AudioPreviewPlayer';
+import { AUDIO_TOO_LARGE_MESSAGE, MAX_AUDIO_BYTES } from '@/server/lessons/audio-limits';
 import {
   classifyVocabularyCandidateMatch,
   isValidAudioReferenceUrl,
@@ -634,6 +635,11 @@ export function LessonDraftEditor({
   async function uploadListeningAudio(file: File | undefined) {
     if (!file) return;
     setLisUploadError('');
+    // Check the size before sending so an oversize file fails instantly instead of after a long upload.
+    if (file.size > MAX_AUDIO_BYTES) {
+      setLisUploadError(AUDIO_TOO_LARGE_MESSAGE);
+      return;
+    }
     setLisUploading(true);
     try {
       const body = new FormData();

@@ -89,3 +89,36 @@ test('audio route rejects cross-site uploads before authenticating or reading th
   assert.equal(cookiesRead, false);
   assert.equal(calls.length, 0);
 });
+
+test('audio route refuses an oversize or length-less upload before buffering the body', async () => {
+  // next/headers.js is already mocked by the previous test; authentication is stubbed to an active teacher.
+  const authUrl = new URL('../../src/server/auth/index.ts', import.meta.url).href;
+  mock.module(authUrl, {
+    exports: {
+      validateSameOrigin: () => true,
+      buildAuthResponseHeaders: (h) => new Headers(h),
+      verifyStaffIdentity: async () => ({ ok: true, account: { id: teacherId, role: 'TEACHER', status: 'ACTIVE' } }),
+    },
+  });
+  const { POST } = await import('../../src/app/api/teacher/lessons/[lessonId]/audio/route.ts?size-guard');
+  const { MAX_AUDIO_REQUEST_BYTES } = await import('../../src/server/lessons/audio-limits.ts');
+  const url = `http://admin.lingora.test/api/teacher/lessons/${lessonId}/audio`;
+
+  const send = async (headers) => {
+    let bodyRead = false;
+    const request = new Request(url, { method: 'POST', headers, body: 'x' });
+    request.formData = async () => { bodyRead = true; throw new Error('must not buffer'); };
+    const res = await POST(request, { params: Promise.resolve({ lessonId }) });
+    return { status: res.status, code: (await res.json()).error.code, bodyRead };
+  };
+
+  const tooBig = await send({ 'content-length': String(MAX_AUDIO_REQUEST_BYTES + 1) });
+  assert.deepEqual(tooBig, { status: 413, code: 'FILE_TOO_LARGE', bodyRead: false });
+
+  const noLength = await send({});
+  assert.deepEqual(noLength, { status: 411, code: 'LENGTH_REQUIRED', bodyRead: false });
+
+  const ok = await send({ 'content-length': String(MAX_AUDIO_BYTES) });
+  assert.equal(ok.bodyRead, true);
+  assert.equal(ok.code, 'INVALID_BODY');
+});
