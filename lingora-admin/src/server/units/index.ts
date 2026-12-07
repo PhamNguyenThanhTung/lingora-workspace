@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
+import { STALE_EDIT_ERROR, expectedUpdatedAtSchema, matchesUpdatedAt } from '../catalog/concurrency.ts';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
 export interface UnitDto {
@@ -16,6 +17,8 @@ export interface UnitDto {
     label: Record<string, string>;
     position: number;
   };
+  /** Edit token for optimistic concurrency (ISO updated_at). */
+  updatedAt?: string;
 }
 
 export { isValidUuid };
@@ -54,6 +57,7 @@ export const updateUnitSchema = z.object({
     .int('Thứ tự vị trí phải là số nguyên')
     .positive('Thứ tự vị trí phải lớn hơn 0')
     .max(2147483647, 'Thứ tự vị trí vượt quá giới hạn cho phép'),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 export function toUnitDto(record: {
@@ -69,6 +73,7 @@ export function toUnitDto(record: {
     label: unknown;
     position: number;
   } | null;
+  updatedAt?: Date | string | null;
 }): UnitDto {
   const rawNames = record.names;
   const names: Record<string, string> = {};
@@ -103,6 +108,7 @@ export function toUnitDto(record: {
     code: record.code,
     names,
     position: record.position,
+    ...(record.updatedAt ? { updatedAt: new Date(record.updatedAt).toISOString() } : {}),
   };
 
   if (record.level) {
@@ -681,6 +687,7 @@ export async function updateUnit(
           code: true,
           names: true,
           position: true,
+          updatedAt: true,
         },
       });
 
@@ -692,6 +699,11 @@ export async function updateUnit(
             message: 'Không tìm thấy đơn vị bài học trong khóa học này.',
           },
         };
+      }
+
+      // Unit writes hold the parent course row lock, so this check cannot race another unit edit.
+      if (validated.expectedUpdatedAt && !matchesUpdatedAt(existing.updatedAt, validated.expectedUpdatedAt)) {
+        return { status: 409, error: { ...STALE_EDIT_ERROR } };
       }
 
       // Check level framework scope

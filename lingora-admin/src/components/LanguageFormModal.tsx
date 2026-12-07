@@ -284,7 +284,8 @@ export function LanguageFormModal({
           'Content-Type': 'application/json',
           'Origin': window.location.origin,
         },
-        body: JSON.stringify(payload),
+        // Send the edit token so the server rejects a save over someone else's newer change.
+        body: JSON.stringify(mode === 'edit' && initialData?.updatedAt ? { ...payload, expectedUpdatedAt: initialData.updatedAt } : payload),
       });
 
       if (response.status === 401) {

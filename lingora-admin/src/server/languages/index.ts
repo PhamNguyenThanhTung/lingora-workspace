@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
+import { STALE_EDIT_ERROR, expectedUpdatedAtSchema, isPrismaNotFound, matchesUpdatedAt, updatedAtWindow } from '../catalog/concurrency.ts';
 
 export interface LanguageDto {
   id: string;
@@ -8,6 +9,8 @@ export interface LanguageDto {
   names: Record<string, string>;
   isLearnable: boolean;
   isUiLocale: boolean;
+  /** Edit token for optimistic concurrency (ISO updated_at). */
+  updatedAt?: string;
 }
 
 export interface ApiErrorEnvelope {
@@ -53,6 +56,7 @@ export const updateLanguageSchema = z.object({
   }).strict(),
   isLearnable: z.boolean({ message: 'Trạng thái có thể học là bắt buộc' }),
   isUiLocale: z.boolean({ message: 'Trạng thái làm giao diện là bắt buộc' }),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 export function toLanguageDto(record: {
@@ -61,6 +65,7 @@ export function toLanguageDto(record: {
   names: unknown;
   isLearnable: boolean;
   isUiLocale: boolean;
+  updatedAt?: Date | string | null;
 }): LanguageDto {
   const rawNames = record.names;
   const names: Record<string, string> = {};
@@ -79,6 +84,7 @@ export function toLanguageDto(record: {
     names,
     isLearnable: Boolean(record.isLearnable),
     isUiLocale: Boolean(record.isUiLocale),
+    ...(record.updatedAt ? { updatedAt: new Date(record.updatedAt).toISOString() } : {}),
   };
 }
 
@@ -184,6 +190,7 @@ export async function listLanguages(prismaClient?: any): Promise<{ status: numbe
         names: true,
         isLearnable: true,
         isUiLocale: true,
+        updatedAt: true,
       },
     });
     return {
@@ -245,6 +252,7 @@ export async function createLanguage(
         names: true,
         isLearnable: true,
         isUiLocale: true,
+        updatedAt: true,
       },
     });
 
@@ -321,6 +329,7 @@ export async function updateLanguage(
         names: true,
         isLearnable: true,
         isUiLocale: true,
+        updatedAt: true,
       },
     });
 
@@ -332,6 +341,11 @@ export async function updateLanguage(
           message: 'Không tìm thấy ngôn ngữ trong hệ thống.',
         },
       };
+    }
+
+    const expected = validated.expectedUpdatedAt;
+    if (expected && !matchesUpdatedAt(existing.updatedAt, expected)) {
+      return { status: 409, error: { ...STALE_EDIT_ERROR } };
     }
 
     const mergedNames: Record<string, unknown> =
@@ -347,7 +361,7 @@ export async function updateLanguage(
     }
 
     const updated = await prisma.language.update({
-      where: { id },
+      where: expected ? { id, updatedAt: updatedAtWindow(expected) } : { id },
       data: {
         names: mergedNames,
         isLearnable: validated.isLearnable,
@@ -359,6 +373,7 @@ export async function updateLanguage(
         names: true,
         isLearnable: true,
         isUiLocale: true,
+        updatedAt: true,
       },
     });
 
@@ -369,6 +384,10 @@ export async function updateLanguage(
       },
     };
   } catch (err) {
+    // The row existed a moment ago, so a miss on the token-filtered UPDATE means a concurrent edit.
+    if (validated.expectedUpdatedAt && isPrismaNotFound(err)) {
+      return { status: 409, error: { ...STALE_EDIT_ERROR } };
+    }
     const errorRes = handlePrismaError(err);
     return {
       status: errorRes.status,

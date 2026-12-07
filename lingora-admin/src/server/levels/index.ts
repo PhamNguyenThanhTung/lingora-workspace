@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
+import { STALE_EDIT_ERROR, expectedUpdatedAtSchema, matchesUpdatedAt, updatedAtWindow } from '../catalog/concurrency.ts';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
 export interface LevelDto {
@@ -9,6 +10,8 @@ export interface LevelDto {
   code: string;
   label: Record<string, string>;
   position: number;
+  /** Edit token for optimistic concurrency (ISO updated_at). */
+  updatedAt?: string;
 }
 
 export { isValidUuid };
@@ -39,6 +42,7 @@ export const updateLevelSchema = z.object({
     .int('Thứ tự vị trí phải là số nguyên')
     .positive('Thứ tự vị trí phải lớn hơn 0')
     .max(2147483647, 'Thứ tự vị trí vượt quá giới hạn cho phép'),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 export function toLevelDto(record: {
@@ -47,6 +51,7 @@ export function toLevelDto(record: {
   code: string;
   label: unknown;
   position: number;
+  updatedAt?: Date | string | null;
 }): LevelDto {
   const rawLabel = record.label;
   const label: Record<string, string> = {};
@@ -66,6 +71,7 @@ export function toLevelDto(record: {
     code: record.code,
     label,
     position: record.position,
+    ...(record.updatedAt ? { updatedAt: new Date(record.updatedAt).toISOString() } : {}),
   };
 }
 
@@ -290,6 +296,7 @@ export async function listLevels(
         code: true,
         label: true,
         position: true,
+        updatedAt: true,
       },
     });
 
@@ -351,6 +358,7 @@ export async function getLevel(
         code: true,
         label: true,
         position: true,
+        updatedAt: true,
       },
     });
 
@@ -451,6 +459,7 @@ export async function createLevel(
         code: true,
         label: true,
         position: true,
+        updatedAt: true,
       },
     });
 
@@ -533,6 +542,7 @@ export async function updateLevel(
           code: true,
           label: true,
           position: true,
+          updatedAt: true,
         },
       });
 
@@ -544,6 +554,11 @@ export async function updateLevel(
             message: 'Không tìm thấy cấp độ trong khung năng lực này.',
           },
         };
+      }
+
+      const expected = validated.expectedUpdatedAt;
+      if (expected && !matchesUpdatedAt(existing.updatedAt, expected)) {
+        return { status: 409, error: { ...STALE_EDIT_ERROR } };
       }
 
       const mergedLabel: Record<string, unknown> =
@@ -571,6 +586,7 @@ export async function updateLevel(
         where: {
           id: levelId,
           frameworkId,
+          ...(expected ? { updatedAt: updatedAtWindow(expected) } : {}),
         },
         data: {
           code: validated.code,
@@ -580,6 +596,8 @@ export async function updateLevel(
       });
 
       if (updateCount.count === 0) {
+        // The row existed a moment ago, so a miss on the token-filtered UPDATE means a concurrent edit.
+        if (expected) return { status: 409, error: { ...STALE_EDIT_ERROR } };
         return {
           status: 404,
           error: {
@@ -600,6 +618,7 @@ export async function updateLevel(
           code: true,
           label: true,
           position: true,
+          updatedAt: true,
         },
       });
 

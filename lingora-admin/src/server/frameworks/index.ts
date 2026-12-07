@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
+import { STALE_EDIT_ERROR, expectedUpdatedAtSchema, isPrismaNotFound, matchesUpdatedAt, updatedAtWindow } from '../catalog/concurrency.ts';
 
 export interface FrameworkDto {
   id: string;
@@ -8,6 +9,8 @@ export interface FrameworkDto {
   version: string;
   names: Record<string, string>;
   levelCount: number;
+  /** Edit token for optimistic concurrency (ISO updated_at). */
+  updatedAt?: string;
 }
 
 export interface ApiErrorEnvelope {
@@ -46,6 +49,7 @@ export const updateFrameworkSchema = z.object({
     vi: z.string({ message: 'Tên tiếng Việt phải là chuỗi ký tự' }).trim().optional(),
     en: z.string({ message: 'Tên tiếng Anh phải là chuỗi ký tự' }).trim().optional(),
   }).strict(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 export function toFrameworkDto(record: {
@@ -56,6 +60,7 @@ export function toFrameworkDto(record: {
   _count?: { levels?: number };
   levelCount?: number;
   levels?: unknown[];
+  updatedAt?: Date | string | null;
 }): FrameworkDto {
   const rawNames = record.names;
   const names: Record<string, string> = {};
@@ -84,6 +89,7 @@ export function toFrameworkDto(record: {
     version: record.version,
     names,
     levelCount: count,
+    ...(record.updatedAt ? { updatedAt: new Date(record.updatedAt).toISOString() } : {}),
   };
 }
 
@@ -191,6 +197,7 @@ export async function listFrameworks(
         code: true,
         version: true,
         names: true,
+        updatedAt: true,
         _count: {
           select: { levels: true },
         },
@@ -235,6 +242,7 @@ export async function getFramework(
         code: true,
         version: true,
         names: true,
+        updatedAt: true,
         _count: {
           select: { levels: true },
         },
@@ -370,6 +378,7 @@ export async function updateFramework(
         code: true,
         version: true,
         names: true,
+        updatedAt: true,
         _count: {
           select: { levels: true },
         },
@@ -384,6 +393,11 @@ export async function updateFramework(
           message: 'Không tìm thấy khung năng lực trong hệ thống.',
         },
       };
+    }
+
+    const expected = validated.expectedUpdatedAt;
+    if (expected && !matchesUpdatedAt(existing.updatedAt, expected)) {
+      return { status: 409, error: { ...STALE_EDIT_ERROR } };
     }
 
     const mergedNames: Record<string, unknown> =
@@ -408,7 +422,7 @@ export async function updateFramework(
     }
 
     const updated = await prisma.framework.update({
-      where: { id },
+      where: expected ? { id, updatedAt: updatedAtWindow(expected) } : { id },
       data: {
         code: validated.code,
         version: validated.version,
@@ -419,6 +433,7 @@ export async function updateFramework(
         code: true,
         version: true,
         names: true,
+        updatedAt: true,
         _count: {
           select: { levels: true },
         },
@@ -432,6 +447,10 @@ export async function updateFramework(
       },
     };
   } catch (err) {
+    // The row existed a moment ago, so a miss on the token-filtered UPDATE means a concurrent edit.
+    if (validated.expectedUpdatedAt && isPrismaNotFound(err)) {
+      return { status: 409, error: { ...STALE_EDIT_ERROR } };
+    }
     const errorRes = handleFrameworkPrismaError(err);
     return {
       status: errorRes.status,

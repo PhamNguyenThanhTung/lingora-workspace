@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
+import { STALE_EDIT_ERROR, expectedUpdatedAtSchema, matchesUpdatedAt } from '../catalog/concurrency.ts';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
 export interface CourseDto {
@@ -29,6 +30,8 @@ export interface CourseDto {
     label: Record<string, string>;
     position: number;
   };
+  /** Edit token for optimistic concurrency (ISO updated_at). */
+  updatedAt?: string;
 }
 
 export { isValidUuid };
@@ -74,6 +77,7 @@ export const updateCourseSchema = z.object({
     en: z.string({ message: 'Tên tiếng Anh phải là chuỗi ký tự' }).trim().optional(),
   }).strict(),
   isActive: z.boolean({ message: 'Trạng thái hoạt động là bắt buộc' }),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 export function toCourseDto(record: {
@@ -84,6 +88,7 @@ export function toCourseDto(record: {
   names: unknown;
   isActive: boolean;
   curriculumGeneration?: bigint | number;
+  updatedAt?: Date | string | null;
   unitCount?: number;
   _count?: { units?: number };
   units?: unknown[];
@@ -154,6 +159,7 @@ export function toCourseDto(record: {
         ? record.curriculumGeneration
         : 1,
     unitCount: count,
+    ...(record.updatedAt ? { updatedAt: new Date(record.updatedAt).toISOString() } : {}),
   };
 
   if (record.language) {
@@ -698,7 +704,7 @@ export async function updateCourse(
       // Parameterized row lock on Course
       let currentCourse: any = null;
       if (typeof tx.$queryRaw === 'function') {
-        const locked: any[] = await tx.$queryRaw`SELECT id, framework_id, language_id, curriculum_generation, row_version, is_active FROM app.courses WHERE id = ${normalizedId}::uuid FOR UPDATE`;
+        const locked: any[] = await tx.$queryRaw`SELECT id, framework_id, language_id, curriculum_generation, row_version, is_active, updated_at FROM app.courses WHERE id = ${normalizedId}::uuid FOR UPDATE`;
         if (Array.isArray(locked) && locked.length > 0) {
           currentCourse = locked[0];
         }
@@ -715,6 +721,7 @@ export async function updateCourse(
             rowVersion: true,
             isActive: true,
             names: true,
+            updatedAt: true,
           },
         });
       }
@@ -727,6 +734,12 @@ export async function updateCourse(
             message: 'Không tìm thấy khóa học trong hệ thống.',
           },
         };
+      }
+
+      // The course row is locked FOR UPDATE above, so this check cannot race another edit.
+      const expected = validated.expectedUpdatedAt;
+      if (expected && !matchesUpdatedAt(currentCourse.updated_at ?? currentCourse.updatedAt, expected)) {
+        return { status: 409, error: { ...STALE_EDIT_ERROR } };
       }
 
       // Check referenced scope guard before writes: cannot change languageId or frameworkId if referenced
