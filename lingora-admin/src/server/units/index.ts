@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
@@ -869,7 +870,8 @@ export async function updateUnit(
 export async function deleteUnit(
   courseId: string,
   unitId: string,
-  prismaClient?: any
+  prismaClient?: any,
+  actorAccountId?: string
 ): Promise<{ status: number; error?: ApiErrorEnvelope['error'] }> {
   if (!isValidUuid(courseId) || !isValidUuid(unitId)) {
     return {
@@ -920,7 +922,7 @@ export async function deleteUnit(
           id: normalizedUnitId,
           courseId: normalizedCourseId,
         },
-        select: { id: true },
+        select: { id: true, code: true },
       });
 
       if (!existing) {
@@ -975,6 +977,15 @@ export async function deleteUnit(
           rowVersion: { increment: 1 },
         },
       });
+
+      if (actorAccountId) {
+        await recordAdminAudit(tx, actorAccountId, {
+          action: 'UNIT_DELETED',
+          targetType: 'UNIT',
+          targetId: normalizedUnitId,
+          safeContext: { courseId: normalizedCourseId, code: existing.code ?? null },
+        });
+      }
 
       return { status: 204 };
     });

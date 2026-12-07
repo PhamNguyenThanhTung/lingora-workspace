@@ -10,6 +10,7 @@ import {
   characterBlockPersistedSchema,
 } from '@lingora/lesson-content';
 import { getProductPrisma } from '../db/index.js';
+import { recordAdminAudit } from '../audit/record.ts';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 import {
   ControlledDraftError,
@@ -1198,6 +1199,13 @@ export async function requestChangesReview(
         },
       });
 
+      await recordAdminAudit(tx, adminAccountId, {
+        action: 'LESSON_CHANGES_REQUESTED',
+        targetType: 'LESSON',
+        targetId: revision.lessonId,
+        targetVersionId: revision.id,
+      });
+
       return await getReviewDetail(adminAccountId, submissionId, tx);
     }, { timeout: 30000 });
   } catch (err) {
@@ -1338,6 +1346,13 @@ export async function approveReview(
           comment: comment ? comment.trim() : null,
           occurredAt: now,
         },
+      });
+
+      await recordAdminAudit(tx, adminAccountId, {
+        action: 'LESSON_APPROVED',
+        targetType: 'LESSON',
+        targetId: revision.lessonId,
+        targetVersionId: revision.id,
       });
 
       return await getReviewDetail(adminAccountId, submissionId, tx);
@@ -1720,6 +1735,13 @@ export async function publishReview(
           },
         });
       }
+
+      await recordAdminAudit(tx, adminAccountId, {
+        action: 'LESSON_PUBLISHED',
+        targetType: 'LESSON',
+        targetId: revision.lessonId,
+        targetVersionId: revision.id,
+      });
 
       return await getReviewDetail(adminAccountId, submissionId, tx);
     }, { timeout: 30000 });

@@ -1476,8 +1476,12 @@ describe('S3-07: Acceptance Matrix - Active Admin Positives, UUID Casing, Rollba
       lesson: {
         findFirst: async () => null,
       },
+      auditEvent: {
+        create: async ({ data }) => { auditEvents.push(data); return data; },
+      },
       $transaction: async (fn) => fn(mockPrisma),
     };
+    const auditEvents = [];
     setProductPrismaForTest(mockPrisma);
 
     const originHeaders = {
@@ -1594,6 +1598,12 @@ describe('S3-07: Acceptance Matrix - Active Admin Positives, UUID Casing, Rollba
     }), { params: Promise.resolve({ courseId: seedCourse30, unitId: seedUnit40 }) });
     assert.equal(resDeleteUnit.status, 204);
     assert.equal(unitDeleted, true);
+
+    assert.deepEqual(auditEvents.map((e) => [e.action, e.targetType, e.targetId, e.actorId]), [
+      ['COURSE_DELETED', 'COURSE', seedCourse30, adminId],
+      ['UNIT_DELETED', 'UNIT', seedUnit40, adminId],
+    ]);
+    assert.deepEqual(auditEvents[1].safeContext, { courseId: seedCourse30, code: 'UNIT-01' });
   });
 
   // 2. Denials with zero catalogue database reads

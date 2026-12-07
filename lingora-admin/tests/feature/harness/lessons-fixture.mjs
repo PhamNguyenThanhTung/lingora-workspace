@@ -24,6 +24,7 @@ export function lessonsFixture() {
     mediaBindings: new Map(),
     mediaAssets: new Map(),
     revisionReviews: new Map(),
+    auditEvents: [],
   };
 
   const fail = {};
@@ -1123,6 +1124,14 @@ export function lessonsFixture() {
         return structuredClone(row);
       },
     },
+    auditEvent: {
+      create: async ({ data }) => {
+        if (fail.auditEvent) throw fail.auditEvent;
+        const row = { id: randomUUID(), occurredAt: new Date(), ...structuredClone(data) };
+        state.auditEvents.push(row);
+        return structuredClone(row);
+      },
+    },
     revisionReview: {
       findUnique: async ({ where, include }) => {
         const r = state.revisionReviews.get(where.id?.toLowerCase());
@@ -1336,6 +1345,7 @@ export function lessonsFixture() {
       mediaBindings: new Map([...state.mediaBindings].map(([k, v]) => [k, structuredClone(v)])),
       mediaAssets: new Map([...state.mediaAssets].map(([k, v]) => [k, structuredClone(v)])),
       revisionReviews: new Map([...state.revisionReviews].map(([k, v]) => [k, structuredClone(v)])),
+      auditEvents: state.auditEvents.map((e) => structuredClone(e)),
     };
 
     try {
@@ -1358,6 +1368,7 @@ export function lessonsFixture() {
       state.mediaBindings = saved.mediaBindings;
       state.mediaAssets = saved.mediaAssets;
       state.revisionReviews = saved.revisionReviews;
+      state.auditEvents = saved.auditEvents;
       throw error;
     } finally {
       release();

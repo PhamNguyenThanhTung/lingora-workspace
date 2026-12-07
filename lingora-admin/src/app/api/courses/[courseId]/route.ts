@@ -52,5 +52,5 @@ export async function DELETE(request: Request, { params }: Ctx) {
   const guard = await authenticateStaff('ADMIN');
   if (!guard.ok) return guard.response;
 
-  return serviceResponse(await deleteCourse(courseId), guard.headers, 204);
+  return serviceResponse(await deleteCourse(courseId, undefined, guard.auth.account.id), guard.headers, 204);
 }

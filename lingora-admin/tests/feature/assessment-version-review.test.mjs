@@ -21,12 +21,15 @@ test('lifecycle table allows only the intended moves', () => {
 
 function fakePrisma(version) {
   const writes = [];
+  const audits = [];
   const tx = {
     $queryRaw: async () => (version ? [version] : []),
     $executeRaw: async (strings) => { writes.push(strings.join('?')); return 1; },
+    auditEvent: { create: async ({ data }) => { audits.push(data); return data; } },
   };
   return {
     writes,
+    audits,
     account: { findUnique: async () => ({ role: 'ADMIN', status: 'ACTIVE' }) },
     $transaction: async (fn) => fn(tx),
     assessmentVersion: {
@@ -52,4 +55,8 @@ test('PUBLISH archives the previously active version before activating', async (
   assert.equal(prisma.writes.length, 2);
   assert.match(prisma.writes[0], /ARCHIVED/);
   assert.match(prisma.writes[1], /is_active = true/);
+  assert.equal(prisma.audits.length, 1);
+  assert.equal(prisma.audits[0].action, 'ASSESSMENT_VERSION_PUBLISHED');
+  assert.equal(prisma.audits[0].targetType, 'ASSESSMENT_VERSION');
+  assert.deepEqual(prisma.audits[0].safeContext, { blueprintId: 'bp', fromStatus: 'APPROVED', toStatus: 'PUBLISHED' });
 });

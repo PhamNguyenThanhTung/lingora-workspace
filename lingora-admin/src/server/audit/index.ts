@@ -303,6 +303,8 @@ export async function listAuditEvents(
 
   try {
     const prisma = prismaClient || getProductPrisma();
+    const knownActionsSql = Prisma.join([...KNOWN_ACTIONS]);
+    const knownTargetTypesSql = Prisma.join([...KNOWN_TARGET_TYPES]);
     const conditions = [
       Prisma.sql`occurred_at >= ${effectiveFrom}::timestamptz`,
       Prisma.sql`occurred_at < ${effectiveTo}::timestamptz`,
@@ -317,7 +319,7 @@ export async function listAuditEvents(
     if (effectiveAction) {
       if (effectiveAction === 'OTHER') {
         conditions.push(
-          Prisma.sql`action NOT IN ('TEACHER_PROVISIONED', 'TEACHER_DISABLED', 'TEACHER_ENABLED', 'TEACHER_ACTIVATED', 'LEARNER_BOOTSTRAPPED')`
+          Prisma.sql`action NOT IN (${knownActionsSql})`
         );
       } else {
         conditions.push(Prisma.sql`action = ${effectiveAction}`);
@@ -342,11 +344,11 @@ export async function listAuditEvents(
         END AS "actorKind",
         actor_id::text AS "actorId",
         CASE
-          WHEN action IN ('TEACHER_PROVISIONED', 'TEACHER_DISABLED', 'TEACHER_ENABLED', 'TEACHER_ACTIVATED', 'LEARNER_BOOTSTRAPPED') THEN action
+          WHEN action IN (${knownActionsSql}) THEN action
           ELSE 'OTHER'
         END AS "action",
         CASE
-          WHEN target_type = 'ACCOUNT' THEN 'ACCOUNT'
+          WHEN target_type IN (${knownTargetTypesSql}) THEN target_type
           ELSE 'OTHER'
         END AS "targetType",
         target_id::text AS "targetId",

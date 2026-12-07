@@ -18,6 +18,7 @@ import {
   type LessonPresentationDto,
   characterBlockPersistedSchema,
 } from '@lingora/lesson-content';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 import {
@@ -1496,6 +1497,13 @@ export async function activateLesson(
         },
       });
 
+      await recordAdminAudit(tx, adminAccountId, {
+        action: 'LESSON_ACTIVATED',
+        targetType: 'LESSON',
+        targetId: lesson.id,
+        targetVersionId: revision.id,
+      });
+
       return await getLesson(courseId, unitId, lessonId, tx);
     }, { timeout: 30000 });
   } catch (err) {
@@ -1670,6 +1678,13 @@ export async function assignLesson(
           data: { rowVersion: { increment: 1n } },
         });
 
+        await recordAdminAudit(tx, adminAccountId, {
+          action: 'LESSON_ASSIGNED',
+          targetType: 'LESSON',
+          targetId: lessonId,
+          safeContext: { previousTeacherId: null, nextTeacherId: teacherId.toLowerCase() },
+        });
+
         const fullLesson = await fetchCurrentFullLesson();
         return {
           status: 200,
@@ -1739,6 +1754,13 @@ export async function assignLesson(
       await tx.lesson.update({
         where: { id: lessonId.toLowerCase() },
         data: { rowVersion: { increment: 1n } },
+      });
+
+      await recordAdminAudit(tx, adminAccountId, {
+        action: 'LESSON_ASSIGNED',
+        targetType: 'LESSON',
+        targetId: lessonId,
+        safeContext: { previousTeacherId: currentTeacherId, nextTeacherId: teacherId.toLowerCase() },
       });
 
       const fullLesson = await fetchCurrentFullLesson();

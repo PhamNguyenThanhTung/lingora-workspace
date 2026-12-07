@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
@@ -938,7 +939,8 @@ export async function updateCourse(
 
 export async function deleteCourse(
   id: string,
-  prismaClient?: any
+  prismaClient?: any,
+  actorAccountId?: string
 ): Promise<{ status: number; error?: ApiErrorEnvelope['error'] }> {
   if (!isValidUuid(id)) {
     return {
@@ -1002,6 +1004,14 @@ export async function deleteCourse(
       await tx.course.delete({
         where: { id: normalizedId },
       });
+
+      if (actorAccountId) {
+        await recordAdminAudit(tx, actorAccountId, {
+          action: 'COURSE_DELETED',
+          targetType: 'COURSE',
+          targetId: normalizedId,
+        });
+      }
 
       return { status: 204 };
     });

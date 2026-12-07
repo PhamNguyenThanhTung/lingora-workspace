@@ -63,5 +63,5 @@ export async function DELETE(
   const guard = await authenticateStaff('ADMIN');
   if (!guard.ok) return guard.response;
 
-  return serviceResponse(await deleteFramework(frameworkId), guard.headers, 204);
+  return serviceResponse(await deleteFramework(frameworkId, undefined, guard.auth.account.id), guard.headers, 204);
 }

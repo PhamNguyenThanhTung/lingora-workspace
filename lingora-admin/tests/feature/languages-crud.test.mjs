@@ -460,7 +460,14 @@ describe('S1-03: Zod Validation & Language CRUD Handlers', () => {
       globalThis.fetch = originalFetch;
     });
 
-    const createPrismaDouble = (overrides = {}) => ({
+    // Deletes run in a transaction with an audit event; the double records both.
+    const withAuditTx = (db) => {
+      db.auditEvents = [];
+      db.auditEvent = { create: async ({ data }) => { db.auditEvents.push(data); return data; } };
+      db.$transaction = async (fn) => fn(db);
+      return db;
+    };
+    const createPrismaDouble = (overrides = {}) => withAuditTx({
       account: {
         findUnique: async ({ where }) => {
           if (where.id === adminUserId) {
@@ -763,7 +770,7 @@ describe('S1-03: Zod Validation & Language CRUD Handlers', () => {
     test('DELETE /api/languages/[id] returns 204 on success', async () => {
       let deleteCalledWithId = null;
       const prismaDouble = createPrismaDouble({
-        findUnique: async () => ({ id: dummyUuid }),
+        findUnique: async () => ({ id: dummyUuid, code: 'en' }),
         delete: async ({ where }) => {
           deleteCalledWithId = where.id;
           return { id: where.id };
@@ -785,6 +792,11 @@ describe('S1-03: Zod Validation & Language CRUD Handlers', () => {
 
       assert.equal(res.status, 204);
       assert.equal(deleteCalledWithId, dummyUuid);
+      assert.equal(prismaDouble.auditEvents.length, 1);
+      assert.equal(prismaDouble.auditEvents[0].action, 'LANGUAGE_DELETED');
+      assert.equal(prismaDouble.auditEvents[0].targetId, dummyUuid);
+      assert.equal(prismaDouble.auditEvents[0].actorId, adminUserId.toLowerCase());
+      assert.deepEqual(prismaDouble.auditEvents[0].safeContext, { code: 'en' });
       assert.ok(res.headers.get('Cache-Control').includes('no-store'));
     });
 

@@ -1,7 +1,17 @@
 import { getProductPrisma } from '../db/index.js';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 import { getAssessmentVersion } from './assembly.ts';
-import { isVersionAction, nextVersionStatus } from './version-transitions.ts';
+import { isVersionAction, nextVersionStatus, type VersionAction } from './version-transitions.ts';
+import { recordAdminAudit } from '../audit/record.ts';
+import type { KnownAuditEventAction } from '../audit/types.ts';
+
+const AUDIT_ACTION_BY_VERSION_ACTION: Record<VersionAction, KnownAuditEventAction> = {
+  APPROVE: 'ASSESSMENT_VERSION_APPROVED',
+  REQUEST_CHANGES: 'ASSESSMENT_VERSION_CHANGES_REQUESTED',
+  PUBLISH: 'ASSESSMENT_VERSION_PUBLISHED',
+  ARCHIVE: 'ASSESSMENT_VERSION_ARCHIVED',
+  WITHDRAW: 'ASSESSMENT_VERSION_WITHDRAWN',
+};
 
 type Result = { status: number; data?: unknown; error?: ApiErrorEnvelope['error'] };
 
@@ -56,6 +66,12 @@ export async function transitionAssessmentVersion(
     } else {
       await tx.$executeRaw`UPDATE app.assessment_versions SET status = ${next}, ended_at = CASE WHEN ${action} = 'WITHDRAW' THEN now() ELSE ended_at END, updated_at = now(), row_version = row_version + 1 WHERE id = ${id}::uuid`;
     }
+    await recordAdminAudit(tx, adminId, {
+      action: AUDIT_ACTION_BY_VERSION_ACTION[action],
+      targetType: 'ASSESSMENT_VERSION',
+      targetId: id,
+      safeContext: { blueprintId: version.blueprintId, fromStatus: version.status, toStatus: next },
+    });
     return null;
   }).catch(() => fail(503, 'SERVICE_UNAVAILABLE', 'Cơ sở dữ liệu tạm thời không phản hồi. Vui lòng thử lại sau.'));
 

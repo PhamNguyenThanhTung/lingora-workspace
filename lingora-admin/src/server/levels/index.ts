@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 import { isValidUuid, type ApiErrorEnvelope } from '../frameworks/index.ts';
 
@@ -621,7 +622,8 @@ export async function updateLevel(
 export async function deleteLevel(
   frameworkId: string,
   levelId: string,
-  prismaClient?: any
+  prismaClient?: any,
+  actorAccountId?: string
 ): Promise<{ status: number; error?: ApiErrorEnvelope['error'] }> {
   if (!isValidUuid(frameworkId) || !isValidUuid(levelId)) {
     return {
@@ -656,7 +658,7 @@ export async function deleteLevel(
         id: levelId,
         frameworkId,
       },
-      select: { id: true },
+      select: { id: true, code: true },
     });
 
     if (!existing) {
@@ -669,14 +671,27 @@ export async function deleteLevel(
       };
     }
 
-    const deleteCount = await prisma.level.deleteMany({
-      where: {
-        id: levelId,
-        frameworkId,
-      },
-    });
+    const runDelete = async (db: any) => {
+      const deleteCount = await db.level.deleteMany({
+        where: {
+          id: levelId,
+          frameworkId,
+        },
+      });
+      if (deleteCount.count === 0) return false;
+      if (actorAccountId) {
+        await recordAdminAudit(db, actorAccountId, {
+          action: 'LEVEL_DELETED',
+          targetType: 'LEVEL',
+          targetId: levelId,
+          safeContext: { frameworkId: frameworkId.toLowerCase(), code: existing.code ?? null },
+        });
+      }
+      return true;
+    };
+    const deleted = await (actorAccountId ? prisma.$transaction(runDelete) : runDelete(prisma));
 
-    if (deleteCount.count === 0) {
+    if (!deleted) {
       return {
         status: 404,
         error: {

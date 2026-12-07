@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 
 export interface LanguageDto {
@@ -378,7 +379,8 @@ export async function updateLanguage(
 
 export async function deleteLanguage(
   id: string,
-  prismaClient?: any
+  prismaClient?: any,
+  actorAccountId?: string
 ): Promise<{ status: number; error?: ApiErrorEnvelope['error'] }> {
   if (!isValidUuid(id)) {
     return {
@@ -396,7 +398,7 @@ export async function deleteLanguage(
     // First verify record exists so absent record returns 404
     const existing = await prisma.language.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, code: true },
     });
 
     if (!existing) {
@@ -409,9 +411,18 @@ export async function deleteLanguage(
       };
     }
 
-    await prisma.language.delete({
-      where: { id },
-    });
+    const runDelete = async (db: any) => {
+      await db.language.delete({ where: { id } });
+      if (actorAccountId) {
+        await recordAdminAudit(db, actorAccountId, {
+          action: 'LANGUAGE_DELETED',
+          targetType: 'LANGUAGE',
+          targetId: id,
+          safeContext: { code: existing.code ?? null },
+        });
+      }
+    };
+    await (actorAccountId ? prisma.$transaction(runDelete) : runDelete(prisma));
 
     return { status: 204 };
   } catch (err) {

@@ -183,7 +183,7 @@ export async function DELETE(
     );
   }
 
-  const result = await deleteLevel(frameworkId, levelId);
+  const result = await deleteLevel(frameworkId, levelId, undefined, authResult.account.id);
   if (result.error) {
     return Response.json(
       { error: result.error },

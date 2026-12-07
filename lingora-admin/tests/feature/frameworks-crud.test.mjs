@@ -874,6 +874,7 @@ describe('S2-03: HTTP Route Handlers Auth Matrix, Guard Verification & Write Spi
   let catalogueReadCount = 0;
   let frameworkFindUniqueOverride = null;
   let accountFindUniqueOverride = null;
+  let auditEvents = [];
 
   const createPrismaDouble = () => {
     writeCount = 0;
@@ -955,11 +956,18 @@ describe('S2-03: HTTP Route Handlers Auth Matrix, Guard Verification & Write Spi
           return { count: 1 };
         },
       },
+      auditEvent: {
+        create: async ({ data }) => {
+          auditEvents.push(data);
+          return data;
+        },
+      },
       $transaction: async (fn) => fn(createPrismaDouble()),
     };
   };
 
   beforeEach(() => {
+    auditEvents = [];
     frameworkFindUniqueOverride = null;
     accountFindUniqueOverride = null;
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://sncfyvpzwedqgwfpffkh.supabase.co';
@@ -1100,6 +1108,10 @@ describe('S2-03: HTTP Route Handlers Auth Matrix, Guard Verification & Write Spi
     const res = await deleteFrameworkRoute(req, { params: Promise.resolve({ frameworkId: fwId }) });
     assert.equal(res.status, 204);
     assert.equal(writeCount, 1);
+    assert.equal(auditEvents.length, 1);
+    assert.equal(auditEvents[0].action, 'FRAMEWORK_DELETED');
+    assert.equal(auditEvents[0].targetId, fwId);
+    assert.deepEqual(auditEvents[0].safeContext, { code: 'CEFR', version: '2020' });
   });
 
   test('GET /api/frameworks/[frameworkId]/levels returns 200 with levels for active ADMIN', async () => {
@@ -1463,6 +1475,10 @@ describe('S2-03: HTTP Route Handlers Auth Matrix, Guard Verification & Write Spi
     });
     assert.equal(res.status, 204);
     assert.equal(writeCount, 1);
+    assert.equal(auditEvents.length, 1);
+    assert.equal(auditEvents[0].action, 'LEVEL_DELETED');
+    assert.equal(auditEvents[0].targetId, lvlId);
+    assert.deepEqual(auditEvents[0].safeContext, { frameworkId: fwId, code: 'A1' });
   });
 
   test('GET /api/frameworks returns 503 when Supabase provider has an outage', async () => {

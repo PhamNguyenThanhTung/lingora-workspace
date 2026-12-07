@@ -183,7 +183,7 @@ export async function DELETE(
     );
   }
 
-  const result = await deleteUnit(courseId, unitId);
+  const result = await deleteUnit(courseId, unitId, undefined, authResult.account.id);
   if (result.error) {
     return Response.json(
       { error: result.error },

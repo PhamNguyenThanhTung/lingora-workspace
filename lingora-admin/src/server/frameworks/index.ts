@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { recordAdminAudit } from '../audit/record.ts';
 import { getProductPrisma } from '../db/index.js';
 
 export interface FrameworkDto {
@@ -441,7 +442,8 @@ export async function updateFramework(
 
 export async function deleteFramework(
   id: string,
-  prismaClient?: any
+  prismaClient?: any,
+  actorAccountId?: string
 ): Promise<{ status: number; error?: ApiErrorEnvelope['error'] }> {
   if (!isValidUuid(id)) {
     return {
@@ -458,7 +460,7 @@ export async function deleteFramework(
   try {
     const existing = await prisma.framework.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, code: true, version: true },
     });
 
     if (!existing) {
@@ -471,9 +473,18 @@ export async function deleteFramework(
       };
     }
 
-    await prisma.framework.delete({
-      where: { id },
-    });
+    const runDelete = async (db: any) => {
+      await db.framework.delete({ where: { id } });
+      if (actorAccountId) {
+        await recordAdminAudit(db, actorAccountId, {
+          action: 'FRAMEWORK_DELETED',
+          targetType: 'FRAMEWORK',
+          targetId: id,
+          safeContext: { code: existing.code ?? null, version: existing.version ?? null },
+        });
+      }
+    };
+    await (actorAccountId ? prisma.$transaction(runDelete) : runDelete(prisma));
 
     return { status: 204 };
   } catch (err) {

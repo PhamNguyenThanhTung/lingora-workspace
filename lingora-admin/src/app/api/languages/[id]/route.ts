@@ -48,5 +48,5 @@ export async function DELETE(
   const guard = await authenticateStaff('ADMIN');
   if (!guard.ok) return guard.response;
 
-  return serviceResponse(await deleteLanguage(id), guard.headers, 204);
+  return serviceResponse(await deleteLanguage(id, undefined, guard.auth.account.id), guard.headers, 204);
 }
