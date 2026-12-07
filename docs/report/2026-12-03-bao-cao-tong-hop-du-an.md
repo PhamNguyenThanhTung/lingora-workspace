@@ -191,7 +191,7 @@ Chi tiết: [04-data-model.md](../04-data-model.md), [07-data-dictionary.md](../
 | Sprint 3–6 | Lộ trình học, trang chủ game hóa, SRS v2, flashcard, Writing SRS | Nghiệm thu local; Writing SRS nằm sau cờ `WRITING_SRS_ENABLED` |
 | Gói mở rộng | Danh mục ký tự, trang `/write`, nội dung lõi EN/JA/ZH, nút phát âm TTS | Đã merge |
 | Plan E, F | Duyệt và xuất bản phiên bản đề; bài kiểm tra xếp lớp và lên cấp cho học viên | Đã merge, đã thử trên production |
-| Nhảy cấp (level-skip) | Thi để nhảy qua một cấp độ | Đã code, chờ merge (PR #48) |
+| Nhảy cấp (level-skip) | Thi để nhảy qua một cấp độ | Đã merge (PR #48, 29/11) |
 
 Nguồn: [báo cáo trạng thái 29/11](../acceptance/2026-11-29-project-status-report.md), [roadmap](../../plans/roadmap.md).
 
@@ -269,7 +269,7 @@ Phần này tách rõ cái **đã có trong code** với cái **mới chỉ là 
 | Test tính năng `lingora-admin` (24 file) | Đạt, 0 lỗi |
 | Test tính năng `lingora-web` | 451 / 451 đạt |
 | Test upload audio (sau khi sửa, thêm 2 test mới) | 6 / 6 đạt |
-| Test tích hợp PostgreSQL, e2e | Chưa chạy trong lần này |
+| CI trên GitHub sau khi push (typecheck + test tính năng, test tích hợp PostgreSQL, e2e Playwright) | Đạt cả 3 bước |
 
 ## 10. Kết quả rà soát code ngày 03/12/2026
 
@@ -304,7 +304,7 @@ Ghi chú: "mỗi lần lưu tạo một revision mới" là **thiết kế có c
 ## 11. Hạn chế và rủi ro còn tồn đọng
 
 1. **Chưa kiểm chứng trên production sau các PR mới nhất** (`PUBLIC_NOT_VERIFIED`). Chưa thử trên thiết bị thật, bộ gõ IME hay trình đọc màn hình.
-2. **CI chưa có PostgreSQL cho một số suite.** Test tích hợp của bài kiểm tra xếp lớp, nhảy cấp và migration D1a/D1b chưa từng chạy.
+2. **Một số phần chưa có test tự động riêng.** CI đã chạy test tích hợp PostgreSQL (từ PR #60, gồm cả suite bài kiểm tra) và e2e Playwright (từ PR #63), đều đạt. Tuy vậy, CI chỉ chạy trên database tạm thời, chưa thay cho việc kiểm tra trên production.
 3. **Writing SRS đang tắt trên production.** Cần chủ dự án quyết định mở dần.
 4. **Nhật ký hoạt động chưa đủ để truy vết** các thao tác nội dung của admin.
 5. **DB production chậm** (khoảng 1 giây mỗi truy vấn). Thời gian chờ transaction đã phải nâng lên 30 giây.
@@ -324,7 +324,7 @@ Các hướng dưới đây được chọn vì **tận dụng được nền m�
 | 5 | **Hoàn thiện nhật ký hoạt động** cho mọi thao tác admin | Đã có bảng `AuditEvent` và trang xem | Truy vết được ai làm gì, lúc nào |
 | 6 | **Học offline (PWA)** cho phiên ôn tập | Thao tác đã có khóa idempotency, nên gửi lại khi có mạng là an toàn | Học trên đường đi, không cần mạng |
 
-Việc ngắn hạn: merge PR #48 (nhảy cấp), chạy test tích hợp có PostgreSQL trong CI, nghiệm thu public, quyết định mở Writing SRS.
+Việc ngắn hạn: nghiệm thu public sau các bản cập nhật mới, quyết định mở Writing SRS, bổ sung nhật ký hoạt động cho admin.
 
 ## 13. Số liệu dự án
 
@@ -351,7 +351,7 @@ Lingora đã đi qua đủ ba luồng nghiệp vụ: quản trị, biên soạn 
 Rà soát ngày 03/12 không tìm thấy lỗ hổng nghiêm trọng về quyền truy cập. Hai lỗi có tác động thật (CSRF ở upload audio, file mồ côi) đã được sửa và có test. Việc quan trọng tiếp theo:
 
 1. Bổ sung nhật ký hoạt động cho các thao tác admin.
-2. Chạy test tích hợp có PostgreSQL trong CI.
+2. Thử trên thiết bị thật, bộ gõ IME và trình đọc màn hình.
 3. Nghiệm thu public sau các PR mới nhất.
 4. Bắt đầu một hướng phát triển ở mục 12. Khuyến nghị bắt đầu bằng SRS thích ứng vì chi phí thấp nhất và tác động trực tiếp tới người học.
 
