@@ -164,6 +164,38 @@ test('Blueprint mutation validates origin and JSON before any authenticated writ
   assert.equal(blueprintCreates, 0);
 });
 
+test('Blueprint mutation authenticates before inspecting the payload', async () => {
+  currentCookieStore = { getAll: () => [], get: () => undefined, set: () => {}, delete: () => {} };
+  for (const [body, contentType] of [['{', 'application/json'], ['{}', 'text/plain']]) {
+    const response = await createBlueprintRoute(request('/api/assessment-blueprints', {
+      method: 'POST', body,
+      headers: { origin: 'https://lingora.test', 'content-type': contentType },
+    }));
+    assert.equal(response.status, 401);
+  }
+  assert.equal(blueprintCreates, 0);
+});
+
+test('Unexpected service errors are logged and returned as 503', async () => {
+  const { runAssessmentApi } = await import('../../src/server/assessments/http.ts');
+  sessionFor(adminId);
+  currentUserId = adminId;
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args);
+  try {
+    const response = await runAssessmentApi(request('/api/assessment-blueprints'), {
+      role: 'ADMIN',
+      action: async () => { throw new Error('boom'); },
+    });
+    assert.equal(response.status, 503);
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(String(logged[0][1]), /boom/);
+});
+
 test('Blueprint creation route returns one production DTO envelope', async () => {
   currentUserId = adminId;
   sessionFor(adminId);

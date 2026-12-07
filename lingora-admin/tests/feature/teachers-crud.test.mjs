@@ -352,6 +352,18 @@ describe('S4-TEACHERS: Admin Auth Guard & Zero Writes Matrix (Mutant A kill)', (
     assert.equal(foreignPatchRes.status, 403);
     assert.equal(writeCount, 0);
 
+    // Unauthenticated PATCH with an invalid payload is rejected by auth, not by payload validation
+    currentCookieStore = { getAll: () => [] };
+    for (const [body, contentType] of [['{', 'application/json'], ['{}', 'text/plain'], [JSON.stringify({ action: 'nope' }), 'application/json']]) {
+      const anonPatchRes = await patchTeacherRoute(new Request(`http://localhost:3012/api/teachers/${TARGET_TEACHER_ID}`, {
+        method: 'PATCH',
+        headers: { 'Origin': 'http://localhost:3012', 'Host': 'localhost:3012', 'Content-Type': contentType },
+        body,
+      }), { params: Promise.resolve({ accountId: TARGET_TEACHER_ID }) });
+      assert.equal(anonPatchRes.status, 401);
+    }
+    assert.equal(writeCount, 0);
+
     // Teacher attempting POST mutation
     currentCookieStore = { getAll: () => [createMockSessionCookie(TEACHER_ID, 'teacher@lingora.edu.vn')] };
     const teacherPostReq = new Request('http://localhost:3012/api/teachers', {
