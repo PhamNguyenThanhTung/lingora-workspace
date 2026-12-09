@@ -7,6 +7,7 @@ Sản phẩm dùng ba vai trò Learner/Teacher/Admin; xem [Use Case](../../use-c
 - [Bundle Draw.io](lingora-all-diagrams.drawio)
 - [Style PlantUML](style.puml)
 - [Các view Use Case cho báo cáo](../report-usecases/README.md)
+- [Ảnh render PNG/SVG của toàn bộ sơ đồ](../images/) — render lại bằng `java -jar plantuml.jar -tpng -o $PWD/docs/modeling/images $(find docs/modeling -name '*.puml' ! -name style.puml)`
 
 ## PlantUML sources
 
@@ -19,6 +20,8 @@ Sản phẩm dùng ba vai trò Learner/Teacher/Admin; xem [Use Case](../../use-c
 - [ACT-07-teacher-provisioning](src/ACT-07-teacher-provisioning.puml)
 - [ACT-08-content-governance](src/ACT-08-content-governance.puml)
 - [ACT-09-revision-replacement](src/ACT-09-revision-replacement.puml)
+- [ACT-10-writing-practice](src/ACT-10-writing-practice.puml)
+- [ACT-11-level-skip](src/ACT-11-level-skip.puml)
 - [DATA-01-current-migration-erd](src/DATA-01-current-migration-erd.puml)
 - [DATA-02-current-prisma-model](src/DATA-02-current-prisma-model.puml)
 - [DATA-03-target-logical-erd](src/DATA-03-target-logical-erd.puml)
@@ -35,6 +38,7 @@ Sản phẩm dùng ba vai trò Learner/Teacher/Admin; xem [Use Case](../../use-c
 - [SEQ-07-assessment-submission](src/SEQ-07-assessment-submission.puml)
 - [SEQ-08-srs-review](src/SEQ-08-srs-review.puml)
 - [SEQ-09-disable-account-enforcement](src/SEQ-09-disable-account-enforcement.puml)
+- [SEQ-10-writing-attempt-xp](src/SEQ-10-writing-attempt-xp.puml)
 - [STA-01-account-status](src/STA-01-account-status.puml)
 - [STA-02-assignment-lifecycle](src/STA-02-assignment-lifecycle.puml)
 - [STA-03-content-revision-lifecycle](src/STA-03-content-revision-lifecycle.puml)

@@ -1,27 +1,34 @@
 @startuml
 !include ../style.puml
 ' diagram-id: SYS-01
-' classification: CURRENT
-' Evidence: lingora-web auth.service.ts/actions.ts, Supabase middleware, package.json;
-' lingora-admin package.json, schema.prisma and ordered SQL migrations.
-' CURRENT describes repository artifacts/configuration, not observed deployment or live DB.
-' No Admin web app, lesson, placement, SRS or progression runtime exists in this checkout.
-' Prisma and SQL disagree; live catalog/applied migration state remain unverified.
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-web (Next.js learner app), lingora-admin (Next.js teacher/admin app),
+' shared Prisma product schema, Supabase Auth/Postgres/Storage, Vercel deployments.
 left to right direction
-title Sơ đồ ngữ cảnh hệ thống theo mã nguồn hiện có
+title Sơ đồ ngữ cảnh hệ thống Lingora (hiện trạng)
 
 actor "Học viên" as Learner
-actor "Người phát triển" as Developer
-rectangle "Kho mã nguồn Lingora" {
-  component "Ứng dụng web học viên\nĐăng nhập, đăng ký và khung giao diện" as Web
-  artifact "Không gian dữ liệu quản trị\nPrisma, migration và seed" as Workspace
+actor "Giáo viên" as Teacher
+actor "Quản trị viên" as Admin
+
+rectangle "Lingora" {
+  component "Ứng dụng học viên (lingora-web)\nHọc bài, ôn tập SRS, kiểm tra xếp lớp/lên cấp,\nnhảy cấp, luyện viết, XP – nhiệm vụ – streak" as Web
+  component "Ứng dụng quản trị (lingora-admin)\nSoạn bài, thẩm định – xuất bản,\nquản lý chương trình, giáo viên, nhật ký" as AdminApp
 }
-rectangle "Cấu hình tích hợp Supabase" {
-  component "Xác thực" as Auth
-  database "Kết nối cơ sở dữ liệu" as DB
+
+rectangle "Supabase" {
+  component "Supabase Auth" as Auth
+  database "PostgreSQL\n(schema app, app_private)" as DB
+  storage "Supabase Storage\n(âm thanh, hình ảnh)" as Storage
 }
-Learner --> Web : Truy cập giao diện
-Developer --> Workspace : Công cụ phát triển
-Web ..> Auth : Tích hợp xác thực
-Workspace ..> DB : Cấu hình kết nối
+
+Learner --> Web : Học và luyện tập
+Teacher --> AdminApp : Soạn và nộp bài học
+Admin --> AdminApp : Phân công, duyệt, quản lý tài khoản
+Web --> Auth : Đăng nhập / đăng ký
+AdminApp --> Auth : Đăng nhập nhân sự
+Web --> DB : Prisma (truy vấn phía máy chủ)
+AdminApp --> DB : Prisma (truy vấn phía máy chủ)
+AdminApp --> Storage : Tải lên tệp phương tiện
+Learner ..> Storage : Phát âm thanh (URL công khai)
 @enduml

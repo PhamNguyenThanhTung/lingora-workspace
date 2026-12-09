@@ -1,0 +1,53 @@
+@startuml
+!include ../style.puml
+' diagram-id: ACT-10
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-web/src/server/writing/session-service.ts (submitWritingAttempt),
+' packages/lesson-content/src/grader.ts (gradeStrokeAttempt: pass = score >= 75),
+' lingora-web/src/server/gamification (WRITE_5 quest, streak, badges).
+title Sơ đồ hoạt động – Luyện viết chữ và nhận thưởng
+|Học viên|
+start
+:Mở trang Luyện viết (/write);
+|Hệ thống|
+:Tải bộ chữ của lộ trình (kana / kanji / Hán tự)\nkèm điểm cao nhất của từng chữ;
+|Học viên|
+:Chọn loại chữ, chủ đề hoặc tìm kiếm;
+:Chọn một chữ;
+|Hệ thống|
+:Tạo phiên luyện viết;
+:Hiển thị hoạt ảnh thứ tự nét và nét mờ;
+repeat
+  |Học viên|
+  :Viết chữ trên khung vẽ;
+  :Gửi bài viết;
+  |Hệ thống|
+  if (Nét vẽ hợp lệ?) then (Không)
+    :Báo lỗi, không lưu lượt viết;
+  else (Có)
+    :So khớp từng nét với dữ liệu nét mẫu;
+    :Tính điểm 0–100 và mức đánh giá;
+    :Lưu lượt viết (chống gửi trùng bằng khóa thao tác);
+    if (Điểm ≥ 75 (đạt)?) then (Có)
+      if (Chữ này đã được cộng XP hôm nay?) then (Chưa)
+        :Ghi +3 XP luyện viết;
+      else (Rồi)
+      endif
+      if (Đủ 5 chữ đạt trong ngày\nvà chưa nhận thưởng?) then (Có)
+        :Ghi +10 XP nhiệm vụ "Viết đạt 5 chữ";
+      else (Không)
+      endif
+      :Tính ngày hoạt động cho chuỗi streak;
+      :Trao huy hiệu streak nếu đạt mốc;
+    else (Không)
+    endif
+    :Trả điểm, nhận xét từng nét,\nXP, nhiệm vụ và huy hiệu mới;
+  endif
+  |Học viên|
+repeat while (Viết lại chữ này?) is (Có) not (Không)
+:Đóng cửa sổ luyện viết;
+|Hệ thống|
+:Cập nhật sao và màu theo điểm cao nhất;
+:Mở khóa công thức Ghép chữ khi các bộ phận\nđều đạt từ 60 điểm;
+stop
+@enduml

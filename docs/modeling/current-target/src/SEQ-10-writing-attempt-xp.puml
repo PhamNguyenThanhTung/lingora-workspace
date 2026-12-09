@@ -1,0 +1,45 @@
+@startuml
+!include ../style.puml
+' diagram-id: SEQ-10
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-web/src/app/api/writing/sessions/[sessionId]/attempts, server/writing/session-service.ts,
+' server/gamification/service.ts, packages/lesson-content/src/grader.ts.
+title Sơ đồ trình tự – Nộp bài luyện viết và cộng XP
+autonumber
+actor "Học viên" as L
+participant "Cửa sổ luyện viết\n(trình duyệt)" as UI
+participant "API route\n/api/writing/sessions/{id}/attempts" as API
+participant "Dịch vụ luyện viết" as SVC
+participant "Bộ chấm nét" as G
+participant "Dịch vụ trò chơi hóa" as GM
+database "PostgreSQL" as DB
+
+L -> UI : Viết chữ và bấm Gửi
+UI -> API : POST nét vẽ + khóa thao tác
+API -> API : Xác thực phiên đăng nhập
+API -> SVC : submitWritingAttempt(phiên, nét vẽ)
+SVC -> DB : Mở giao dịch, khóa phiên luyện viết
+alt Khóa thao tác đã dùng
+  SVC -> DB : Đọc lượt viết cũ
+  SVC --> API : Trả lại kết quả cũ
+else Lượt mới
+  SVC -> DB : Đọc dữ liệu nét mẫu
+  SVC -> G : gradeStrokeAttempt(nét vẽ, nét mẫu)
+  G --> SVC : Điểm, mức, đạt (≥ 75), nhận xét từng nét
+  SVC -> DB : Lưu writing_attempts
+  opt Đạt
+    SVC -> DB : Thêm xp_events WRITING_PRACTICE +3\n(bỏ qua nếu chữ đã cộng hôm nay)
+    SVC -> DB : Đếm lượt đạt trong ngày
+    opt Đủ 5 và chưa nhận
+      SVC -> DB : Thêm xp_events DAILY_QUEST +10
+    end
+    SVC -> GM : awardStreakAchievementsForWriting
+    GM -> DB : Tính streak, trao huy hiệu đạt mốc
+    GM --> SVC : Huy hiệu mới
+  end
+  SVC -> DB : Xác nhận giao dịch
+  SVC --> API : Điểm, nhận xét, XP, nhiệm vụ, huy hiệu
+end
+API --> UI : 200 JSON
+UI --> L : Hiện điểm, "+XP", nhiệm vụ và huy hiệu
+@enduml

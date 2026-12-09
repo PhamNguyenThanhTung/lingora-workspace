@@ -1,6 +1,7 @@
 > **Hiện trạng (2026-10-30):** Slice 1 (Admin Auth/Languages) và Slice 2 (Frameworks/Levels) đã ACCEPTED. Xem [roadmap](../../../plans/roadmap.md) và [AGENTS.md](../../../AGENTS.md).
 >
-> - **Database foundation:** product Prisma có 34 models và 5 migrations được lưu trong Git. Truy vấn chỉ đọc ngày 2026-10-30 xác nhận `20261028010000_database_closure` đã hoàn tất trong DEV, chưa rollback và checksum khớp file SQL local. Không sửa hoặc chạy lại migration, schema hay dữ liệu trong tác vụ này.
+> - **Cập nhật 2026-12-09:** `lingora-admin/prisma/product/schema.prisma` hiện có 49 models và 27 migrations; ERD bên dưới chỉ phủ 34 bảng nền tảng, chưa gồm các bảng thêm sau (luyện viết, XP/nhiệm vụ, level skip…). Nguồn sự thật cho schema hiện tại là Prisma schema và thư mục migrations.
+> - **Database foundation (2026-10-30):** product Prisma có 34 models và 5 migrations được lưu trong Git. Truy vấn chỉ đọc ngày 2026-10-30 xác nhận `20261028010000_database_closure` đã hoàn tất trong DEV, chưa rollback và checksum khớp file SQL local. Không sửa hoặc chạy lại migration, schema hay dữ liệu trong tác vụ này.
 > - **Historical Design & Review Context:** The design specifications below (physical ERD, table inventory, reconciliation, security model) and dated review records (remediation-review, G0 harness result, FDR correction) provide authoritative technical reference and historical context, but do not act as blocking runtime gates.
 
 # Lingora — Physical Data & Runtime Design

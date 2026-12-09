@@ -1,86 +1,165 @@
 @startuml
 !include ../style.puml
 ' diagram-id: DATA-01
-' classification: CURRENT
-title Sơ đồ dữ liệu từ migration trong repository (CURRENT)
-' Appendix scope: Selected 8 of 17 application tables; 2 roles (LEARNER, ADMIN); chat residue; NO units table
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-admin/prisma/product/schema.prisma + 27 migrations (latest 20261209010000_writing_practice_xp).
+' Scope: learner-runtime tables (schema app). Curriculum/content/assessment tables: see DATA-02 and physical ERD.
+title Sơ đồ dữ liệu hiện tại – Phía học viên (theo migration đến 2026-12-09)
+left to right direction
+hide circle
 
-entity languages {
-  * code : varchar(8) <<PK>>
-  --
-  name : text
-  is_learnable : boolean
-}
-
-entity profiles {
+entity "accounts" as accounts {
   * id : uuid <<PK, FK auth.users>>
   --
-  role : Role (LEARNER | ADMIN)
-  email : text
-  timezone : text
-  streak_count : int
+  role : LEARNER | TEACHER | ADMIN
+  status : text
 }
 
-entity courses {
+entity "learning_contexts" as contexts {
   * id : uuid <<PK>>
   --
-  * language_code : varchar(8) <<FK languages>>
+  * learner_id <<FK accounts>>
+  * language_id / course_id <<FK>>
+  working_level_id? <<FK levels>>
+  status / study_focus
+  UQ learner + language
 }
 
-entity lessons {
+entity "lesson_attempts" as attempts {
   * id : uuid <<PK>>
   --
-  * course_id : uuid <<FK courses>>
-  order_index : int
+  * context_id <<FK>>
+  * lesson_id / lesson_revision_id <<FK>>
+  completed_at? / qualifying_local_date?
 }
 
-entity exercises {
+entity "lesson_responses" as responses {
   * id : uuid <<PK>>
   --
-  * lesson_id : uuid <<FK lessons>>
-  payload : jsonb
-  order_index : int
+  * attempt_id <<FK>>
+  * lesson_exercise_id <<FK>>
+  input / is_correct
 }
 
-entity user_progress {
-  * id : uuid <<PK>>
-  * user_id : uuid <<FK profiles, pair unique>>
-  * lesson_id : uuid <<FK lessons, pair unique>>
-  --
-  status : ProgressStatus
-  score : int
-  completed_at : timestamp(3)
-}
-
-entity user_vocab_srs {
-  * id : uuid <<PK>>
-  * user_id : uuid <<FK profiles, pair unique>>
-  * vocabulary_id : uuid <<FK vocabularies, pair unique>>
-  --
-  interval_days : float
-  ease_factor : float
-  next_review_at : timestamp(3)
-}
-
-entity chat_sessions {
+entity "lesson_completions" as completions {
   * id : uuid <<PK>>
   --
-  * user_id : uuid <<FK profiles>>
+  * context_id / lesson_id <<FK>>
+  first_attempt_id <<FK>>
+  UQ context + lesson
 }
 
-courses }o--|| languages
-lessons }o--|| courses
-exercises }o--|| lessons
-user_progress }o--|| profiles
-user_progress }o--|| lessons
-user_vocab_srs }o--|| profiles
-chat_sessions }o--|| profiles
+entity "level_skip_attempts" as skips {
+  * id : uuid <<PK>>
+  --
+  * context_id <<FK>>
+  * from_level_id / to_level_id <<FK levels>>
+  score_percent? / passed?
+  local_date
+}
 
-' note bottom of lessons
-'   Repository artifact comparison only; LIVE DB UNVERIFIED.
-'   Titles live in translation tables omitted from this subset.
-'   ARTIFACT GAP:
-'   Migration 001 connects lessons DIRECTLY to courses.
-'   There is NO 'units' table in ordered SQL migrations.
-' end note
+entity "srs_cards" as cards {
+  * id : uuid <<PK>>
+  --
+  * learner_id / vocabulary_id <<FK>>
+  stage / due_at
+  UQ learner + vocabulary
+}
+
+entity "srs_memory_states" as memory {
+  * id : uuid <<PK>>
+  --
+  * card_id <<FK>>
+  skill (đọc / viết)
+  stability / difficulty / due_at (FSRS)
+}
+
+entity "srs_review_operations" as srsops {
+  * id : uuid <<PK>>
+  --
+  * card_id / learner_id <<FK>>
+  rating / local_date
+}
+
+entity "srs_review_sessions" as srssessions {
+  * id : uuid <<PK>>
+  --
+  * learner_id <<FK>>
+  context_id? <<FK>>
+  status / current_index
+}
+
+entity "writing_characters" as chars {
+  * id : uuid <<PK>>
+  --
+  * language_id <<FK>>
+  glyph / script_type / stroke_count
+  UQ language + glyph
+}
+
+entity "character_stroke_data" as strokes {
+  * id : uuid <<PK>>
+  --
+  * character_id <<FK>>
+  strokes : jsonb / license
+}
+
+entity "writing_sessions" as wsessions {
+  * id : uuid <<PK>>
+  --
+  * learner_id / context_id / character_id <<FK>>
+  lesson_id? <<FK>>
+  practice_kind / status
+}
+
+entity "writing_attempts" as wattempts {
+  * id : uuid <<PK>>
+  --
+  * session_id / learner_id / character_id <<FK>>
+  score / band
+  UQ learner + operation_key
+}
+
+entity "xp_events" as xp {
+  * id : uuid <<PK>>
+  --
+  * learner_id <<FK>>
+  event_type : LESSON_COMPLETION | SRS_REVIEW
+  | DAILY_QUEST | LEVEL_SKIP | WRITING_PRACTICE
+  xp / local_date
+  UQ learner + event_type + source_id
+}
+
+entity "gem_events" as gems {
+  * id : uuid <<PK>>
+  --
+  * learner_id <<FK>>
+  event_type / gems / local_date
+}
+
+entity "learner_achievements" as achievements {
+  * id : uuid <<PK>>
+  --
+  * learner_id <<FK>>
+  achievement_code / awarded_at
+}
+
+accounts ||--o{ contexts
+contexts ||--o{ attempts
+attempts ||--o{ responses
+contexts ||--o{ completions
+attempts ||--o| completions
+contexts ||--o{ skips
+accounts ||--o{ cards
+cards ||--o{ memory
+cards ||--o{ srsops
+accounts ||--o{ srssessions
+chars ||--o| strokes
+accounts ||--o{ wsessions
+contexts ||--o{ wsessions
+chars ||--o{ wsessions
+wsessions ||--o{ wattempts
+accounts ||--o{ xp
+accounts ||--o{ gems
+accounts ||--o{ achievements
 @enduml

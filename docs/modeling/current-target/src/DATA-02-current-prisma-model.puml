@@ -1,61 +1,107 @@
 @startuml
 !include ../style.puml
 ' diagram-id: DATA-02
-' classification: CURRENT
-title Sơ đồ mô hình Prisma trong repository (CURRENT)
-' Appendix scope: Selected 7 of 18 declared models; 6 roles; Unit table declared; AuditLog declared
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-admin/prisma/product/schema.prisma — 49 models, schemas app + app_private.
+' Overview only: model names grouped by domain; main FKs between groups. Field detail: DATA-01, physical ERD.
+title Mô hình Prisma hiện tại – 49 model theo nhóm nghiệp vụ
+hide circle
+hide members
+left to right direction
 
-entity Language {
-  * code : String <<PK>>
+package "Tài khoản & bảo mật" {
+  entity Account
+  entity ProvisioningRequest <<app_private>>
+  entity CommandReceipt <<app_private>>
+  entity AuditEvent <<app_private>>
 }
 
-entity Profile {
-  * id : String <<PK>>
-  role : Role (6 values)
-  assignedRoles : Role[]
+package "Chương trình học" {
+  entity Language
+  entity Framework
+  entity Level
+  entity Course
+  entity Unit
+  entity Lesson
 }
 
-entity Course {
-  * id : String <<PK>>
-  languageCode : String <<FK Language>>
+package "Nội dung & thẩm định" {
+  entity ContentAssignment
+  entity AssignmentHistory
+  entity LessonRevision
+  entity LessonContentBlock
+  entity LessonExercise
+  entity ItemIdentity
+  entity ItemRevision
+  entity ItemGradingSecret <<app_private>>
+  entity VocabularyConcept
+  entity LessonVocabularyLink
+  entity RevisionReview
+  entity RevisionReviewComment
+  entity MediaAsset
+  entity MediaBinding
 }
 
-entity Unit {
-  * id : String <<PK>>
-  courseId : String <<FK Course>>
-  orderIndex : Int
+package "Học tập" {
+  entity LearningContext
+  entity LearningPlan
+  entity LessonConsumption
+  entity LessonAttempt
+  entity LessonResponse
+  entity LessonCompletion
+  entity LevelSkipAttempt
 }
 
-entity Lesson {
-  * id : String <<PK>>
-  courseId : String <<FK Course>>
-  unitId : String <<FK Unit, Optional>>
-  status : ContentStatus (6 values)
+package "Ôn tập SRS" {
+  entity SrsCard
+  entity SrsMemoryState
+  entity SrsReviewOperation
+  entity SrsReviewSession
 }
 
-entity Exercise {
-  * id : String <<PK>>
-  lessonId : String <<FK Lesson>>
-  payload : Json
+package "Đánh giá" {
+  entity AssessmentBlueprint
+  entity AssessmentVersion
+  entity AssessmentVersionItem
+  entity AssessmentAttempt
+  entity AssessmentResponse <<app_private>>
+  entity AssessmentResult
 }
 
-entity AuditLog {
-  * id : String <<PK>>
-  actorId : String <<FK Profile>>
-  action : String
+package "Luyện viết" {
+  entity WritingCharacter
+  entity CharacterStrokeData
+  entity VocabularyCharacter
+  entity WritingSession
+  entity WritingAttempt
 }
 
+package "Trò chơi hóa" {
+  entity XpEvent
+  entity GemEvent
+  entity LearnerAchievement
+}
+
+Level }o--|| Framework
 Course }o--|| Language
 Unit }o--|| Course
-Lesson }o--|| Course
-Lesson }o--o| Unit
-Exercise }o--|| Lesson
-AuditLog }o--|| Profile
-
-' note bottom of Unit
-'   MISMATCH WITH MIGRATIONS:
-'   Prisma declares 'Unit' and 'AuditLog',
-'   but SQL migrations 001..003 DO NOT create them.
-'   Prisma declares 6 roles; SQL migration has only 2 roles.
-' end note
+Lesson }o--|| Unit
+LessonRevision }o--|| Lesson
+ContentAssignment }o--|| Lesson
+LessonExercise }o--|| LessonRevision
+LessonExercise }o--|| ItemRevision
+LearningContext }o--|| Account
+LearningContext }o--|| Course
+LessonAttempt }o--|| LearningContext
+LessonCompletion }o--|| LearningContext
+LevelSkipAttempt }o--|| LearningContext
+SrsCard }o--|| VocabularyConcept
+SrsCard }o--|| Account
+AssessmentVersion }o--|| AssessmentBlueprint
+AssessmentAttempt }o--|| LearningContext
+AssessmentAttempt }o--|| AssessmentVersion
+WritingCharacter }o--|| Language
+WritingSession }o--|| WritingCharacter
+WritingSession }o--|| LearningContext
+XpEvent }o--|| Account
 @enduml

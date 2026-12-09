@@ -230,8 +230,8 @@ skinparam nodesep 40
 skinparam ranksep 60
 hide circle
 left to right direction
-title Lingora physical ERD - learning (draft)
-caption PROPOSED PHYSICAL DESIGN - NOT IMPLEMENTED | PK=UUID; FK=RESTRICT; ?=nullable; UQ=unique
+title Sơ đồ dữ liệu vật lý đề xuất – Học tập và ôn tập SRS
+caption Ký hiệu: PK=UUID; FK=RESTRICT; ?=có thể null; UQ=duy nhất
 entity "app.lesson_attempts" as lesson_attempts {
   PK id / FK context_id
   FK lesson_revision_id / lesson_id
@@ -329,9 +329,9 @@ accounts |o--o{ audit_events
 accounts ||--o{ command_receipts
 accounts |o--o{ provisioning_requests
 legend bottom
-Reference boxes reuse existing tables; actor and auxiliary FKs are listed in catalog.
-Composite scope FKs, XOR owners and partial uniques: see README.
-No cascade to evidence. Every table retains created_at; mutable rows add updated_at.
+Ô tham chiếu dùng lại bảng đã có; FK của tác nhân và FK phụ được liệt kê trong danh mục bảng.
+FK phạm vi kết hợp, chủ sở hữu XOR và ràng buộc unique một phần: xem README.
+Không xóa lan truyền sang dữ liệu bằng chứng. Mọi bảng có created_at; bảng có thể sửa thêm updated_at.
 endlegend
 @enduml
 
@@ -348,8 +348,8 @@ skinparam nodesep 40
 skinparam ranksep 60
 hide circle
 left to right direction
-title Lingora physical ERD - assessment (draft)
-caption PROPOSED PHYSICAL DESIGN - NOT IMPLEMENTED | PK=UUID; FK=RESTRICT; ?=nullable; UQ=unique
+title Sơ đồ dữ liệu vật lý đề xuất – Đánh giá
+caption Ký hiệu: PK=UUID; FK=RESTRICT; ?=có thể null; UQ=duy nhất
 entity "app.assessment_blueprints" as assessment_blueprints {
   PK id / FK created_by
   FK language_id / framework_id / course_id
@@ -426,8 +426,8 @@ assessment_attempts ||--o{ assessment_responses
 assessment_version_items ||--o{ assessment_responses
 assessment_attempts ||--o| assessment_results
 legend bottom
-Reference boxes reuse existing tables; actor and auxiliary FKs are listed in catalog.
-Composite scope FKs, XOR owners and partial uniques: see README.
-No cascade to evidence. Every table retains created_at; mutable rows add updated_at.
+Ô tham chiếu dùng lại bảng đã có; FK của tác nhân và FK phụ được liệt kê trong danh mục bảng.
+FK phạm vi kết hợp, chủ sở hữu XOR và ràng buộc unique một phần: xem README.
+Không xóa lan truyền sang dữ liệu bằng chứng. Mọi bảng có created_at; bảng có thể sửa thêm updated_at.
 endlegend
 @enduml

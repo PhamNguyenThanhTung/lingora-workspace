@@ -1,0 +1,47 @@
+@startuml
+!include ../style.puml
+' diagram-id: ACT-11
+' classification: CURRENT (snapshot 2026-12-09)
+' Evidence: lingora-web/src/server/level-skip/service.ts and dto.ts
+' (15 items, pass 80%, 3 counted attempts per local day, +20 XP on pass).
+title Sơ đồ hoạt động – Kiểm tra nhảy cấp
+|Học viên|
+start
+:Chọn "Kiểm tra lên cấp tiếp theo";
+|Hệ thống|
+:Kiểm tra lộ trình đang hoạt động và có cấp kế tiếp;
+if (Đủ điều kiện và còn lượt trong ngày (tối đa 3)?) then (Không)
+  :Thông báo lý do (tạm dừng / hết lượt / chưa thể nhảy cấp);
+  stop
+else (Có)
+endif
+if (Đang có lượt chưa nộp?) then (Có)
+  :Tiếp tục lượt cũ;
+else (Không)
+  :Tạo lượt mới với 15 câu từ nội dung cấp hiện tại;
+endif
+repeat
+  |Học viên|
+  :Trả lời một câu;
+  |Hệ thống|
+  :Kiểm tra và lưu câu trả lời;
+repeat while (Còn câu chưa trả lời?) is (Có) not (Không)
+|Học viên|
+:Nộp bài;
+|Hệ thống|
+if (Lộ trình hoặc chương trình đã thay đổi\ntrong lúc làm bài?) then (Có)
+  :Hủy lượt, không tính vào giới hạn ngày;
+  stop
+else (Không)
+endif
+:Chấm điểm toàn bộ câu trả lời;
+if (Điểm ≥ 80%?) then (Đạt)
+  :Chuyển cấp làm việc sang cấp kế tiếp;
+  :Ghi +20 XP nhảy cấp;
+  :Trao huy hiệu hoàn thành cấp (nếu chưa có);
+else (Chưa đạt)
+  :Giữ nguyên cấp hiện tại;
+endif
+:Lưu kết quả và hiển thị điểm từng câu;
+stop
+@enduml
