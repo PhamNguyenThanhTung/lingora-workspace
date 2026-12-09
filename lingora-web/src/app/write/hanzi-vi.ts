@@ -1,5 +1,5 @@
 /**
- * Âm Hán Việt + nghĩa tiếng Việt + chủ đề cho 281 chữ Hán giản thể trong bộ luyện viết.
+ * Âm Hán Việt + nghĩa tiếng Việt + chủ đề cho các chữ Hán giản thể trong bộ luyện viết.
  * Định dạng mỗi dòng: chữ|âm Hán Việt|nghĩa|mã chủ đề.  (Dấu "—" = không có âm Hán Việt thông dụng.)
  */
 export const HANZI_TOPICS: Record<string, { label: string; emoji: string }> = {
@@ -295,7 +295,11 @@ const RAW = `你|nhĩ|bạn|P
 路|lộ|đường|L
 红|hồng|đỏ|J
 绿|lục|xanh lá|J
-灯|đăng|đèn|G`;
+灯|đăng|đèn|G
+女|nữ|phụ nữ, con gái|P
+日|nhật|mặt trời; ngày|T
+木|mộc|cây; gỗ|W
+月|nguyệt|mặt trăng; tháng|T`;
 
 export interface HanziInfo { hanViet: string; meaning: string; topic: string }
 

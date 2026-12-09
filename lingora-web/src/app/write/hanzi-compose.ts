@@ -10,6 +10,14 @@ export interface HanziRecipe {
 }
 
 export const HANZI_RECIPES: HanziRecipe[] = [
+  { result: '好', parts: ['女', '子'], hint: 'Người con gái (女) bên đứa con (子): tốt đẹp.' },
+  { result: '明', parts: ['日', '月'], hint: 'Mặt trời (日) và mặt trăng (月) cùng sáng: sáng, minh.' },
+  { result: '朋', parts: ['月', '月'], hint: 'Hai mặt trăng kề nhau: bạn bè.' },
+  { result: '早', parts: ['日', '十'], hint: 'Mặt trời (日) vừa nhô lên trên chữ thập (十): buổi sớm.' },
+  { result: '杯', parts: ['木', '不'], hint: 'Cái ly làm bằng gỗ (木).' },
+  { result: '妈', parts: ['女', '马'], hint: 'Phụ nữ (女) + 马 đọc "ma": mẹ.' },
+  { result: '姐', parts: ['女', '且'], hint: 'Phụ nữ (女) + 且: chị gái.' },
+  { result: '校', parts: ['木', '交'], hint: 'Cây (木) giao (交) nhau thành lớp học: trường.' },
   { result: '三', parts: ['一', '二'], hint: 'Một vạch cộng hai vạch thành ba vạch.' },
   { result: '大', parts: ['一', '人'], hint: 'Người dang rộng hai tay: to lớn.' },
   { result: '天', parts: ['一', '大'], hint: 'Một vạch phía trên người lớn: bầu trời.' },
