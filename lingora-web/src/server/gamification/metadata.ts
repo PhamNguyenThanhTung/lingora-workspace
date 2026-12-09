@@ -55,4 +55,10 @@ export const DAILY_QUESTS = {
     target: 10,
     xpReward: 10,
   },
+  WRITE_5: {
+    id: 'WRITE_5' as const,
+    title: 'Viết đạt 5 chữ',
+    target: 5,
+    xpReward: 10,
+  },
 };

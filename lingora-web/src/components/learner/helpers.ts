@@ -47,9 +47,14 @@ export function setContextCookie(contextId: string): void {
 export const REVIEW_QUEST_ID = 'REVIEW_10';
 
 /** A brand-new learner has nothing due for review, so that quest cannot progress yet; hide it until reachable. */
-export function visibleQuests(home: Pick<ShellData, 'quests' | 'reviewDue'>) {
+export function visibleQuests(home: Pick<ShellData, 'quests' | 'reviewDue'> & Partial<Pick<ShellData, 'contexts' | 'selectedContextId'>>) {
+  const code = home.contexts?.find((c) => c.id === home.selectedContextId)?.targetLanguage.code;
+  const canWrite = !!code && ['ja', 'zh'].includes(code.toLowerCase().split('-')[0]);
   return home.quests.filter(
-    (q) => !(q.id === REVIEW_QUEST_ID && home.reviewDue === 0 && q.progress === 0 && !q.isClaimed),
+    (q) =>
+      !(q.id === REVIEW_QUEST_ID && home.reviewDue === 0 && q.progress === 0 && !q.isClaimed) &&
+      // "Viết đạt 5 chữ" only exists for paths with writing practice (ja / zh).
+      !(q.id === 'WRITE_5' && !canWrite && q.progress === 0 && !q.isClaimed),
   );
 }
 

@@ -116,6 +116,11 @@ export async function getLearnerStreak(
       WHERE learner_id = ${learnerId}::uuid
         AND kind = 'SCHEDULE'
         AND qualifying_local_date IS NOT NULL
+      UNION
+      SELECT local_date AS d
+      FROM app.xp_events
+      WHERE learner_id = ${learnerId}::uuid
+        AND event_type = 'WRITING_PRACTICE'
     ), grouped AS (
       SELECT d, d - (ROW_NUMBER() OVER (ORDER BY d))::int AS grp FROM days
     )
@@ -150,21 +155,24 @@ export async function getDailyQuests(
 ): Promise<QuestDto[]> {
   let lessonCompletionsToday = 0;
   let reviewsToday = 0;
+  let writingToday = 0;
   const rows = await db.$queryRaw<Array<{ event_type: string; cnt: number }>>`
     SELECT event_type, COUNT(*)::int AS cnt
     FROM app.xp_events
     WHERE learner_id = ${learnerId}::uuid
       AND local_date = ${localDateStr}::date
-      AND event_type IN ('LESSON_COMPLETION', 'SRS_REVIEW')
+      AND event_type IN ('LESSON_COMPLETION', 'SRS_REVIEW', 'WRITING_PRACTICE')
     GROUP BY event_type
   `;
   for (const r of rows) {
     if (r.event_type === 'LESSON_COMPLETION') lessonCompletionsToday = Number(r.cnt);
     if (r.event_type === 'SRS_REVIEW') reviewsToday = Number(r.cnt);
+    if (r.event_type === 'WRITING_PRACTICE') writingToday = Number(r.cnt);
   }
 
   const lesson1SourceId = questSourceId(learnerId, localDateStr, 'LESSON_1');
   const review10SourceId = questSourceId(learnerId, localDateStr, 'REVIEW_10');
+  const write5SourceId = questSourceId(learnerId, localDateStr, 'WRITE_5');
 
   const claimedRows = await db.$queryRaw<Array<{ source_id: string }>>`
     SELECT source_id::text
@@ -172,10 +180,11 @@ export async function getDailyQuests(
     WHERE learner_id = ${learnerId}::uuid
       AND event_type = 'DAILY_QUEST'
       AND local_date = ${localDateStr}::date
-      AND source_id IN (${lesson1SourceId}::uuid, ${review10SourceId}::uuid)
+      AND source_id IN (${lesson1SourceId}::uuid, ${review10SourceId}::uuid, ${write5SourceId}::uuid)
   `;
   const lesson1Claimed = claimedRows.some(row => row.source_id === lesson1SourceId);
   const review10Claimed = claimedRows.some(row => row.source_id === review10SourceId);
+  const write5Claimed = claimedRows.some(row => row.source_id === write5SourceId);
 
   const lessonTarget = DAILY_QUESTS.LESSON_1.target;
   const reviewTarget = DAILY_QUESTS.REVIEW_10.target;
@@ -198,6 +207,15 @@ export async function getDailyQuests(
       xpReward: DAILY_QUESTS.REVIEW_10.xpReward,
       isCompleted: reviewsToday >= reviewTarget,
       isClaimed: review10Claimed,
+    },
+    {
+      id: 'WRITE_5',
+      title: DAILY_QUESTS.WRITE_5.title,
+      target: DAILY_QUESTS.WRITE_5.target,
+      progress: Math.min(writingToday, DAILY_QUESTS.WRITE_5.target),
+      xpReward: DAILY_QUESTS.WRITE_5.xpReward,
+      isCompleted: writingToday >= DAILY_QUESTS.WRITE_5.target,
+      isClaimed: write5Claimed,
     },
   ];
 }
@@ -496,6 +514,25 @@ export async function evaluateAndAwardFinalizeGamification(
     streak,
     gems,
   };
+}
+
+/** Huy hiệu streak (7/30 ngày) được xét ngay khi viết đạt chữ đầu tiên của ngày. */
+export async function awardStreakAchievementsForWriting(
+  tx: Db,
+  params: { learnerId: string; sourceId: string; timezone: string; now: Date }
+): Promise<AchievementDto[]> {
+  const { learnerId, sourceId, timezone, now } = params;
+  const { currentStreak } = await getLearnerStreak(tx, learnerId, timezone, now);
+  const earned: AchievementDto[] = [];
+  if (currentStreak >= 7) {
+    const ach = await tryAwardAchievement(tx, learnerId, 'STREAK_7', sourceId, now);
+    if (ach) earned.push(ach);
+  }
+  if (currentStreak >= 30) {
+    const ach = await tryAwardAchievement(tx, learnerId, 'STREAK_30', sourceId, now);
+    if (ach) earned.push(ach);
+  }
+  return earned;
 }
 
 export interface SrsGamificationResult {

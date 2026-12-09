@@ -214,7 +214,7 @@ describe('Sprint 4: S4-01 Home and Learning Path', () => {
     assert.equal(res.data.reviewDue, 1);
     assert.equal(res.data.path.length, 2);
     assert.ok(res.data.continueLearning);
-    assert.equal(res.data.quests.length, 2);
+    assert.equal(res.data.quests.length, 3);
     assert.equal(res.data.totalXp, 0);
     assert.equal(res.data.streak.currentStreak, 0);
   });

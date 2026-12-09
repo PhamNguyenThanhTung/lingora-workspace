@@ -49,6 +49,9 @@ interface AttemptResult {
     }>;
   };
   isReplay?: boolean;
+  xpAwarded?: number;
+  questXp?: number;
+  earnedAchievements?: Array<{ code: string; title: string }>;
 }
 
 function generateUuid(): string {
@@ -1318,6 +1321,21 @@ export function WritingPracticeModal({
                   <strong id="attempt-score" style={{ fontSize: '24px', color: '#0f172a' }}>
                     {attemptResult.score} / 100
                   </strong>
+                  {attemptResult.xpAwarded ? (
+                    <span id="attempt-xp" style={{ display: 'block', marginTop: '4px', fontSize: '14px', fontWeight: 800, color: '#b45309' }}>
+                      ⚡ +{attemptResult.xpAwarded} XP
+                    </span>
+                  ) : null}
+                  {attemptResult.questXp ? (
+                    <span id="attempt-quest-xp" style={{ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 800, color: '#15803d' }}>
+                      🎯 Hoàn thành nhiệm vụ: +{attemptResult.questXp} XP
+                    </span>
+                  ) : null}
+                  {attemptResult.earnedAchievements?.map((a) => (
+                    <span key={a.code} style={{ display: 'block', marginTop: '2px', fontSize: '14px', fontWeight: 800, color: '#7c3aed' }}>
+                      🏅 Huy hiệu mới: {a.title}
+                    </span>
+                  ))}
                 </div>
 
                 <span

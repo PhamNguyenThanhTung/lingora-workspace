@@ -4,8 +4,14 @@ import { gradeStrokeAttempt, type CandidateStrokeInput } from '@lingora/lesson-c
 import { getLearnerPrisma } from '../db/index.ts';
 import { isValidUuid, LessonServiceError } from '../lessons/dto.ts';
 import { ownedContext, authorizedLesson } from '../lessons/service.ts';
+import { awardStreakAchievementsForWriting, computeQualifyingLocalDate, questSourceId } from '../gamification/service.ts';
+import { DAILY_QUESTS } from '../gamification/metadata.ts';
+import { normalizeStoredTimezone } from '../context/timezone.ts';
 
 export const CURRENT_WRITING_GRADER_VERSION = 1;
+/** XP khi đạt yêu cầu một chữ (tính 1 lần/chữ/ngày); từ mức EXCELLENT được thưởng thêm. */
+export const WRITING_XP_PASS = 2;
+export const WRITING_XP_EXCELLENT = 3;
 
 export interface StartWritingSessionInput {
   contextId: string;
@@ -66,6 +72,12 @@ export interface WritingAttemptDto {
   };
   createdAt: string;
   isReplay?: boolean;
+  /** XP vừa nhận cho lần nộp này (0 nếu chưa đạt hoặc đã nhận cho chữ này hôm nay). */
+  xpAwarded?: number;
+  /** XP thưởng nhiệm vụ "Viết đạt 5 chữ" nếu lần nộp này vừa hoàn thành nhiệm vụ. */
+  questXp?: number;
+  /** Huy hiệu streak vừa mở khóa nhờ lần nộp này. */
+  earnedAchievements?: Array<{ code: string; title: string }>;
 }
 
 export interface CompleteWritingSessionDto {
@@ -685,11 +697,50 @@ export async function submitWritingAttempt(
         },
       });
 
+      let xpAwarded = 0;
+      let questXp = 0;
+      let earnedAchievements: Array<{ code: string; title: string }> = [];
+      if (gradeResult.passed) {
+        const account = await tx.account.findUnique({ where: { id: verifiedUserId }, select: { timezone: true } });
+        const tz = normalizeStoredTimezone(account?.timezone);
+        if (tz.ok) {
+          const now = new Date();
+          const { localDateStr } = computeQualifyingLocalDate(now, tz.timezone);
+          const h = createHash('sha256').update(`writing-xp:${verifiedUserId}:${session.characterId}:${localDateStr}`).digest('hex');
+          const sourceId = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+          const xp = gradeResult.band === 'EXCELLENT' ? WRITING_XP_EXCELLENT : WRITING_XP_PASS;
+          const inserted = await tx.$executeRaw`
+            INSERT INTO app.xp_events (learner_id, event_type, source_id, xp, local_date, created_at)
+            VALUES (${verifiedUserId}::uuid, 'WRITING_PRACTICE', ${sourceId}::uuid, ${xp}, ${localDateStr}::date, ${now})
+            ON CONFLICT (learner_id, event_type, source_id) DO NOTHING`;
+          xpAwarded = Number(inserted) > 0 ? xp : 0;
+          if (Number(inserted) > 0) {
+            earnedAchievements = (
+              await awardStreakAchievementsForWriting(tx, { learnerId: verifiedUserId, sourceId: attempt.id, timezone: tz.timezone, now })
+            ).map((a) => ({ code: a.code, title: a.title }));
+            const rows = await tx.$queryRaw<Array<{ cnt: number }>>`
+              SELECT COUNT(*)::int AS cnt FROM app.xp_events
+              WHERE learner_id = ${verifiedUserId}::uuid AND event_type = 'WRITING_PRACTICE' AND local_date = ${localDateStr}::date`;
+            if (Number(rows[0]?.cnt ?? 0) >= DAILY_QUESTS.WRITE_5.target) {
+              const questSource = questSourceId(verifiedUserId, localDateStr, 'WRITE_5');
+              const q = await tx.$executeRaw`
+                INSERT INTO app.xp_events (learner_id, event_type, source_id, xp, local_date, created_at)
+                VALUES (${verifiedUserId}::uuid, 'DAILY_QUEST', ${questSource}::uuid, ${DAILY_QUESTS.WRITE_5.xpReward}, ${localDateStr}::date, ${now})
+                ON CONFLICT (learner_id, event_type, source_id) DO NOTHING`;
+              if (Number(q) > 0) questXp = DAILY_QUESTS.WRITE_5.xpReward;
+            }
+          }
+        }
+      }
+
       return {
         attemptId: attempt.id,
         sessionId: session.id,
         characterId: session.characterId,
         operationKey: cleanOpKey,
+        xpAwarded,
+        questXp,
+        earnedAchievements,
         score: gradeResult.score,
         band: gradeResult.band,
         passed: gradeResult.passed,

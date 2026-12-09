@@ -1,5 +1,5 @@
 export interface QuestDto {
-  id: 'LESSON_1' | 'REVIEW_10';
+  id: 'LESSON_1' | 'REVIEW_10' | 'WRITE_5';
   title: string;
   target: number;
   progress: number;
