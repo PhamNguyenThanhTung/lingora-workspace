@@ -21,7 +21,7 @@ interface PracticeSectionProps {
   /** Target-language code of the learning context; drives `lang` on foreign-language text (UI stays vi). */
   languageCode?: string | null;
 }
-type PracticePrompt = { prompt: string; options?: Array<{id: string; text: string}>; tokens?: Array<{id: string; text: string}>; sentence?: string; sourceSentence?: string; targetPattern?: string; audioUrl?: string };
+type PracticePrompt = { prompt: string; options?: Array<{id: string; text: string}>; tokens?: Array<{id: string; text: string}>; sentence?: string; sourceSentence?: string; targetPattern?: string; audioUrl?: string; wordBank?: string[]; charBank?: string[] };
 type Command = { kind: 'start' | 'response' | 'finalize'; path: string; body: Record<string, unknown> };
 
 /**
@@ -590,6 +590,27 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                         autoCapitalize="off"
                         spellCheck={false}
                       />
+                      {prompt?.wordBank && prompt.wordBank.length > 0 && (
+                        <div style={{ marginTop: '12px' }}>
+                          <div className="practice-field-label">Hoặc chọn từ bên dưới (không cần gõ):</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {prompt.wordBank.map((word) => (
+                              <button
+                                key={word}
+                                type="button"
+                                className="practice-option"
+                                data-selected={textInput === word}
+                                lang={contentLang}
+                                disabled={inputBlocked}
+                                onClick={() => setTextInput(word)}
+                                style={{ width: 'auto', padding: '8px 16px', fontSize: '1.25rem' }}
+                              >
+                                {word}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -625,6 +646,44 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                         autoCapitalize="off"
                         spellCheck={false}
                       />
+                      {prompt?.charBank && prompt.charBank.length > 0 && (
+                        <div style={{ marginTop: '12px' }}>
+                          <div className="practice-field-label">Hoặc bấm các ký tự để ghép câu (không cần gõ):</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                            {prompt.charBank.map((ch) => (
+                              <button
+                                key={ch}
+                                type="button"
+                                className="practice-option"
+                                lang={contentLang}
+                                disabled={inputBlocked}
+                                onClick={() => setTextInput((t) => t + ch)}
+                                style={{ width: 'auto', padding: '8px 14px', fontSize: '1.25rem' }}
+                              >
+                                {ch}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              className="practice-option"
+                              disabled={inputBlocked || !textInput}
+                              onClick={() => setTextInput((t) => Array.from(t).slice(0, -1).join(''))}
+                              style={{ width: 'auto', padding: '8px 14px' }}
+                            >
+                              ⌫ Xóa
+                            </button>
+                            <button
+                              type="button"
+                              className="practice-option"
+                              disabled={inputBlocked || !textInput}
+                              onClick={() => setTextInput('')}
+                              style={{ width: 'auto', padding: '8px 14px' }}
+                            >
+                              Xóa hết
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

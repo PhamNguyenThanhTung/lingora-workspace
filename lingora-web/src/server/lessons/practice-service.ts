@@ -311,6 +311,74 @@ async function loadPracticeRewards(db: Db, attemptId: string, operationKey: stri
   };
 }
 
+const NON_LATIN_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+function stableHash(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+/**
+ * Học viên dùng bàn phím Latin không gõ được chữ Hán/Kana/Hangul, nên bài điền từ
+ * không-Latin kèm "ngân hàng từ" để bấm chọn: đáp án + từ gây nhiễu lấy từ các bài điền từ
+ * khác và từ vựng của bài học. Thứ tự xáo trộn cố định theo id bài tập.
+ */
+function addFillBlankWordBank(
+  dto: LearnerExerciseDto,
+  ex: ExerciseWithSecret,
+  all: ExerciseWithSecret[],
+  vocabForms: string[]
+): LearnerExerciseDto {
+  if (dto.type === 'GRAMMAR') return addGrammarCharBank(dto, ex, all, vocabForms);
+  if (dto.type !== 'FILL_BLANK') return dto;
+  const accepted = (ex.itemRevision.gradingSecret?.gradingData as { acceptedAnswers?: unknown } | undefined)?.acceptedAnswers;
+  const answers = Array.isArray(accepted) ? accepted.map((a) => String(a).trim()).filter(Boolean) : [];
+  if (!answers.some((a) => NON_LATIN_RE.test(a))) return dto;
+
+  const own = new Set(answers);
+  const pool = new Set<string>();
+  for (const other of all) {
+    if (other.id === ex.id || other.itemRevision.type !== 'FILL_BLANK') continue;
+    const oa = (other.itemRevision.gradingSecret?.gradingData as { acceptedAnswers?: unknown } | undefined)?.acceptedAnswers;
+    if (Array.isArray(oa) && oa[0] != null) pool.add(String(oa[0]).trim());
+  }
+  for (const f of vocabForms) pool.add(f.trim());
+  const distractors = [...pool]
+    .filter((w) => w && !own.has(w) && NON_LATIN_RE.test(w) && w.length <= 8)
+    .sort((a, b) => stableHash(ex.id + a) - stableHash(ex.id + b))
+    .slice(0, 5);
+  const bank = [answers[0], ...distractors].sort((a, b) => stableHash(ex.id + a) - stableHash(ex.id + b));
+  return { ...dto, promptData: { ...(dto.promptData as object), wordBank: bank } };
+}
+
+/** GRAMMAR không-Latin: bảng ký tự (đáp án + ký tự gây nhiễu) để bấm ghép câu thay vì gõ. */
+function addGrammarCharBank(
+  dto: LearnerExerciseDto,
+  ex: ExerciseWithSecret,
+  all: ExerciseWithSecret[],
+  vocabForms: string[]
+): LearnerExerciseDto {
+  const accepted = (ex.itemRevision.gradingSecret?.gradingData as { acceptedAnswers?: unknown } | undefined)?.acceptedAnswers;
+  const answer = Array.isArray(accepted) && accepted[0] != null ? String(accepted[0]).trim() : '';
+  if (!NON_LATIN_RE.test(answer)) return dto;
+
+  const needed = new Set([...answer].filter((c) => c.trim()));
+  const pool = new Set<string>();
+  const addChars = (t: string) => { for (const c of t) if (NON_LATIN_RE.test(c) && !needed.has(c)) pool.add(c); };
+  for (const other of all) {
+    if (other.id === ex.id) continue;
+    const oa = (other.itemRevision.gradingSecret?.gradingData as { acceptedAnswers?: unknown } | undefined)?.acceptedAnswers;
+    if (Array.isArray(oa) && oa[0] != null) addChars(String(oa[0]));
+  }
+  for (const f of vocabForms) addChars(f);
+  const distractors = [...pool]
+    .sort((a, b) => stableHash(ex.id + a) - stableHash(ex.id + b))
+    .slice(0, 4);
+  const bank = [...needed, ...distractors].sort((a, b) => stableHash(ex.id + a) - stableHash(ex.id + b));
+  return { ...dto, promptData: { ...(dto.promptData as object), charBank: bank } };
+}
+
 export async function buildAttemptDto(
   db: Db,
   attempt: {
@@ -377,8 +445,17 @@ export async function buildAttemptDto(
     ? await loadPracticeRewards(db, attempt.id, attempt.completionOperationKey)
     : undefined;
 
-  const publicExercisesList: LearnerExerciseDto[] = coreExercises.map(ex => publicExercise(ex));
-  const nextExPublic = queue.nextExercise ? publicExercise(queue.nextExercise) : null;
+  const vocabLinks = await db.lessonVocabularyLink.findMany({
+    where: { lessonRevisionId: attempt.lessonRevisionId },
+    select: { displaySnapshot: true },
+  });
+  const vocabForms = vocabLinks
+    .map((v) => (v.displaySnapshot as { canonicalForm?: unknown } | null)?.canonicalForm)
+    .filter((f): f is string => typeof f === 'string');
+  const withWordBank = (ex: ExerciseWithSecret): LearnerExerciseDto =>
+    addFillBlankWordBank(publicExercise(ex), ex, coreExercises, vocabForms);
+  const publicExercisesList: LearnerExerciseDto[] = coreExercises.map(withWordBank);
+  const nextExPublic = queue.nextExercise ? withWordBank(queue.nextExercise) : null;
 
   return {
     id: attempt.id,
