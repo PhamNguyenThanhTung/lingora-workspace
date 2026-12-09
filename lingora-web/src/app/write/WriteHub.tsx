@@ -6,6 +6,7 @@ import { WritingPracticeModal } from '../learn/[contextId]/[lessonId]/WritingPra
 import { WritingDueSection } from './WritingDueSection.tsx';
 import { kanaRank } from './kana-order.ts';
 import { HANZI_INFO, HANZI_TOPICS } from './hanzi-vi.ts';
+import { ComposeSection } from './ComposeSection.tsx';
 import type { FreePracticeCharacterDto } from '../../server/writing/free-practice-service.ts';
 
 const SCRIPT_LABELS: Record<string, string> = {
@@ -43,6 +44,7 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
   const [active, setActive] = useState<FreePracticeCharacterDto | null>(null);
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState<string>('ALL');
+  const [view, setView] = useState<'grid' | 'compose'>('grid');
 
   const isKana = script === 'HIRAGANA' || script === 'KATAKANA';
   const isHanzi = script === 'HANZI_SIMPLIFIED';
@@ -89,13 +91,24 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
             role="tab"
             aria-selected={s === script}
             className={s === script ? 'btn btn-primary' : 'btn btn-outline'}
-            onClick={() => { setScript(s); setQuery(''); setTopic('ALL'); }}
+            onClick={() => { setScript(s); setQuery(''); setTopic('ALL'); setView('grid'); }}
           >
             {SCRIPT_LABELS[s] ?? s} ({characters.filter((c) => c.scriptType === s).length})
           </button>
         ))}
       </div>
 
+      {isHanzi && (
+        <div role="tablist" aria-label="Chế độ" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+          <button type="button" role="tab" aria-selected={view === 'grid'} className={view === 'grid' ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => setView('grid')}>📚 Bảng chữ</button>
+          <button type="button" role="tab" aria-selected={view === 'compose'} className={view === 'compose' ? 'btn btn-primary' : 'btn btn-outline'} onClick={() => setView('compose')}>🧩 Ghép chữ</button>
+        </div>
+      )}
+
+      {isHanzi && view === 'compose' ? (
+        <ComposeSection characters={characters.filter((c) => c.scriptType === script)} onOpen={setActive} />
+      ) : (
+        <>
       {isHanzi && (
         <div aria-label="Chủ đề" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           {[['ALL', { label: 'Tất cả', emoji: '📚' }] as const, ...Object.entries(HANZI_TOPICS)].map(([key, t]) => {
@@ -173,6 +186,8 @@ export function WriteHub({ contextId, characters, writingDueCount = 0 }: { conte
           </li>
         ))}
       </ul>
+        </>
+      )}
 
       {active && (
         <WritingPracticeModal
