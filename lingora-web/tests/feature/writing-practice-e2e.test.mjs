@@ -515,7 +515,9 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
     assert.match(await page.locator('#character-meaning-zh_char_one').innerText(), /một/);
     assert.match(await page.locator('#character-strokes-zh_char_one').innerText(), /1 nét/);
 
-    const rewardBeforeWriting = await database.xpEvent.count({ where: { learnerId: chineseFixture.learner } });
+    // Writing practice earns its own WRITING_PRACTICE XP; it must not grant lesson XP or complete the lesson.
+    const lessonXpWhere = { learnerId: chineseFixture.learner, eventType: { notIn: ['WRITING_PRACTICE', 'DAILY_QUEST'] } };
+    const rewardBeforeWriting = await database.xpEvent.count({ where: lessonXpWhere });
     await page.locator('#start-practice-btn-zh_char_one').click();
     await page.locator('#demo-to-trace-btn').waitFor({ state: 'visible' });
     await page.locator('#demo-to-trace-btn').click();
@@ -548,7 +550,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
     await page.locator('#complete-session-btn').click();
     await page.locator('#session-completed-notice').waitFor({ state: 'visible' });
     assert.equal(await database.lessonCompletion.count({ where: { contextId: chineseContextId, lessonId: firstHanziLesson.id } }), 0);
-    assert.equal(await database.xpEvent.count({ where: { learnerId: chineseFixture.learner } }), rewardBeforeWriting);
+    assert.equal(await database.xpEvent.count({ where: lessonXpWhere }), rewardBeforeWriting);
     const reading = await database.lessonConsumption.findFirst({
       where: { contextId: chineseContextId, lessonId: firstHanziLesson.id },
     });
@@ -571,7 +573,7 @@ test('production Chinese learner flow plays local tone audio, grades Hanzi writi
     assert.ok(await database.lessonCompletion.findUnique({
       where: { contextId_lessonId: { contextId: chineseContextId, lessonId: firstHanziLesson.id } },
     }));
-    assert.ok(await database.xpEvent.count({ where: { learnerId: chineseFixture.learner } }) > rewardBeforeWriting);
+    assert.ok(await database.xpEvent.count({ where: lessonXpWhere }) > rewardBeforeWriting);
 
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 });
