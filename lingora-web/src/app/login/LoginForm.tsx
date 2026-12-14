@@ -23,6 +23,8 @@ export function LoginForm() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('confirmed') === '1' || params.get('confirmed') === 'true') {
         setInfoMessage('Xác thực email thành công! Vui lòng đăng nhập bằng mật khẩu của bạn.');
+      } else if (params.get('reset') === '1') {
+        setInfoMessage('Đổi mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
       } else if (params.get('error') === 'confirmation_failed') {
         setErrorMessage(
           'Liên kết xác thực không hợp lệ hoặc đã hết hạn. Nếu bạn đã xác nhận trước đó, hãy đăng nhập — thử đăng nhập bằng email và mật khẩu bên dưới. Nếu chưa, hãy gửi lại email xác nhận bên dưới.'
@@ -171,6 +173,16 @@ export function LoginForm() {
                 setErrorMessage(null);
               }}
             />
+            <div style={{ textAlign: 'right', marginTop: '6px', fontSize: '13px' }}>
+              <Link
+                href="/forgot-password"
+                id="toForgotPasswordLink"
+                className="login-link"
+                style={{ color: 'var(--primary-color, #2563eb)', textDecoration: 'underline' }}
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
           </div>
 
           <button
