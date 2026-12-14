@@ -54,11 +54,9 @@ Learner -- UC06
 Learner -- UC07
 Learner -- UC08
 Teacher -- Activation
-Teacher -- Recovery
 Teacher -- Profile
 Teacher -- UC10
 Teacher -- UC11
-Admin -- Recovery
 Admin -- Profile
 Admin -- UC09
 Admin -- UC12
