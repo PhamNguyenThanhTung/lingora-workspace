@@ -145,10 +145,6 @@ export function InLessonReviewCard({ sessionId, card, ordinal, total, onDone, la
         </button>
       </div>
 
-      <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>
-        Nhớ lại một từ bạn đã học. Phần này không tính vào điểm bài học.
-      </p>
-
       <div style={{ textAlign: 'center', padding: '12px 0' }}>
         <div
           className="srs-canonical-form"

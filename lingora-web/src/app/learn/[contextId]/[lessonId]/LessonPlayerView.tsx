@@ -300,12 +300,6 @@ function LessonPlayer({ data, errorState }: LessonPlayerViewProps) {
               <span style={{ fontWeight: 600, display: 'block', marginBottom: '2px' }}>
                 Tiến độ đọc nội dung
               </span>
-              <p
-                id="readingExplanation"
-                style={{ fontSize: 'var(--font-size-sub)', color: 'var(--text-muted)' }}
-              >
-                Ghi nhận việc đọc nội dung, không hoàn thành bài tập hoặc mở khóa bài học tiếp theo.
-              </p>
             </div>
 
             <div>

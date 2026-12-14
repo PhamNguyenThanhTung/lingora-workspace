@@ -851,9 +851,6 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
             <h3 className="celebrate__title">
               Hoàn thành bài luyện tập!
             </h3>
-            <p style={{ color: 'var(--text-muted)' }}>
-              Kết quả làm bài đã được ghi nhận trên hệ thống.
-            </p>
           </div>
 
           {attempt.lessonRevisionId !== revisionId && <p>Bài làm này thuộc nội dung trước. Luyện tập lại sẽ dùng nội dung hiện tại.</p>}
@@ -899,9 +896,6 @@ export function PracticeSection({ contextId, lessonId, revisionId, exercises, in
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Chính xác lần 1</div>
                   <div id="celebrationAccuracy" style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
                     {Math.round(finalizeReward.firstTryAccuracy)}%
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    chỉ tính lần trả lời đầu
                   </div>
                 </div>
                 <div className="celebrate__tile" style={{ animationDelay: '530ms' }}>
