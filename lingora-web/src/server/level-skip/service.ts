@@ -15,6 +15,7 @@ import { resolveActiveVersion } from '../assessment/service.ts';
 import { LEVEL_SKIP_EXERCISE_TYPES, pickLevelSkipItems, type LevelSkipCandidate, type LevelSkipStoredItem } from './assemble.ts';
 import {
   LEVEL_SKIP_DAILY_LIMIT,
+  LEVEL_SKIP_ITEM_COUNT,
   LEVEL_SKIP_MIN_ITEMS,
   LEVEL_SKIP_PASS_PERCENT,
   LEVEL_SKIP_XP,
@@ -122,7 +123,7 @@ async function computeEligibility(db: Db, context: SkipContext, userId: string, 
   });
   if (!published) return result('NEXT_LEVEL_EMPTY', { toLevel });
   const candidates = await loadSkipCandidates(db, context.courseId, from.id);
-  const itemCount = Math.min(candidates.length, 15);
+  const itemCount = Math.min(candidates.length, LEVEL_SKIP_ITEM_COUNT);
   if (candidates.length < LEVEL_SKIP_MIN_ITEMS) return result('NOT_ENOUGH_ITEMS', { toLevel, itemCount });
   const { localDate } = computeQualifyingLocalDate(now, await loadTimezone(db, userId));
   const used = await db.levelSkipAttempt.count({ where: { contextId: context.id, localDate, countsTowardLimit: true } });

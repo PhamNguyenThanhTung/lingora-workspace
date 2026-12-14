@@ -1,8 +1,8 @@
 import type { LevelUpDto } from '../context/level-progression.ts';
 import type { AchievementDto } from '../gamification/dto.ts';
 
-export const LEVEL_SKIP_ITEM_COUNT = 15;
-export const LEVEL_SKIP_MIN_ITEMS = 8;
+export const LEVEL_SKIP_ITEM_COUNT = 30;
+export const LEVEL_SKIP_MIN_ITEMS = 20;
 export const LEVEL_SKIP_PASS_PERCENT = 80;
 export const LEVEL_SKIP_DAILY_LIMIT = 3;
 export const LEVEL_SKIP_XP = 20;

@@ -11,23 +11,23 @@ function candidates(perUnit) {
 }
 const unitOf = id => id.split('-')[1];
 
-test('level skip assembly: 15 items, spread evenly over units', () => {
-  const picked = pickLevelSkipItems(candidates([10, 10, 10]), 'attempt-1');
-  assert.equal(picked.length, 15);
+test('level skip assembly: 30 items, spread evenly over units', () => {
+  const picked = pickLevelSkipItems(candidates([20, 20, 20]), 'attempt-1');
+  assert.equal(picked.length, 30);
   const counts = {};
   for (const item of picked) counts[unitOf(item.exerciseId)] = (counts[unitOf(item.exerciseId)] ?? 0) + 1;
-  assert.deepEqual(Object.values(counts), [5, 5, 5]);
-  assert.equal(new Set(picked.map(item => item.exerciseId)).size, 15, 'no duplicates');
+  assert.deepEqual(Object.values(counts), [10, 10, 10]);
+  assert.equal(new Set(picked.map(item => item.exerciseId)).size, 30, 'no duplicates');
 });
 
 test('level skip assembly: small units are used up, the rest comes from larger ones', () => {
-  const picked = pickLevelSkipItems(candidates([2, 20]), 'attempt-2');
-  assert.equal(picked.length, 15);
+  const picked = pickLevelSkipItems(candidates([2, 40]), 'attempt-2');
+  assert.equal(picked.length, 30);
   assert.equal(picked.filter(item => unitOf(item.exerciseId) === '0').length, 2);
 });
 
 test('level skip assembly: deterministic per seed, different across seeds, never more than available', () => {
-  const pool = candidates([8, 8, 8]);
+  const pool = candidates([15, 15, 15]);
   assert.deepEqual(pickLevelSkipItems(pool, 'same'), pickLevelSkipItems(pool, 'same'));
   assert.notDeepEqual(pickLevelSkipItems(pool, 'a'), pickLevelSkipItems(pool, 'b'));
   assert.equal(pickLevelSkipItems(candidates([3]), 'x').length, 3);
