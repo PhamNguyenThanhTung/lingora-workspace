@@ -373,7 +373,7 @@ test('In-lesson review UI: old cards appear after lesson questions, skip this le
     async function reviewOne() {
       await page.locator('#inLessonReviewCard').waitFor({ state: 'visible' });
       assert.equal(await page.locator('#activeExerciseCard').count(), 0, 'the lesson question waits behind the review card');
-      assert.match(await page.locator('#inLessonReviewCard').textContent(), /không tính vào điểm bài học/);
+      assert.doesNotMatch(await page.locator('#inLessonReviewCard').textContent(), /không tính vào điểm bài học/);
       seen.push((await page.locator('#inLessonReviewCard .srs-canonical-form').textContent()).trim());
       await page.locator('#inLessonReviewReveal').click();
       await page.locator('#inLessonReviewAnswer').waitFor({ state: 'visible' });

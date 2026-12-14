@@ -153,9 +153,8 @@ test('Mutation F Control & Production Callback: "Mở nội dung" sends start ->
     // Exercises are only answerable in the practice section, never previewed read-only inside the lesson body
     assert.equal(await page.locator('#lessonContentContainer #exercisesSection').count(), 0);
 
-    // Verify reading explanation is shown
-    const explanation = await page.locator('#readingExplanation').textContent();
-    assert.match(explanation, /Ghi nhận việc đọc nội dung, không hoàn thành bài tập hoặc mở khóa bài học tiếp theo/);
+    // No system-style helper text under the reading progress bar
+    assert.equal(await page.locator('#readingExplanation').count(), 0);
 
     // Verify complete button is now active
     const completeBtn = page.locator('#completeReadingBtn');
